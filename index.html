@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Flappy Bos — Main Bareng Teman</title>
+<meta name="description" content="Flappy Bos: game burung dua pemain, bisa senggol-senggolan, equip tali dan bola salju, main online pakai kode room.">
+<style>
+  :root{
+    --pink:#ff8fb5; --pink-deep:#f45d92; --pink-soft:#ffe3ee; --pink-bg:#fff0f6;
+    --ink:#5b2a3d; --muted:#9a6379; --card:#ffffff; --line:#ffd0e0;
+    --yellow:#ffd93d; --mint:#7fe0c3; --sky:#aee7ff;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:
+      radial-gradient(circle at 12% 18%, #ffd6e7 0 90px, transparent 91px),
+      radial-gradient(circle at 88% 8%, #ffe9f3 0 120px, transparent 121px),
+      radial-gradient(circle at 82% 88%, #ffd6e7 0 100px, transparent 101px),
+      linear-gradient(180deg,#fff5f9,#ffe3ee);
+    color:var(--ink); min-height:100vh; padding:14px 10px 28px;
+  }
+  .wrap{max-width:1020px;margin:0 auto}
+  header{text-align:center;margin:4px 0 10px}
+  h1{margin:0;font-size:clamp(30px,6vw,48px);letter-spacing:.5px;color:var(--pink-deep);
+     text-shadow:0 2px 0 #fff,0 4px 14px rgba(244,93,146,.35)}
+  h1 .heart{color:var(--pink)}
+  .tagline{margin:2px 0 0;color:var(--muted);font-weight:600;font-size:clamp(13px,2.6vw,16px)}
+
+  /* ===== Menu halaman depan ===== */
+  .menu{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0 10px}
+  .menu button{
+    border:3px solid #fff;border-radius:20px;padding:14px 6px 12px;cursor:pointer;
+    font-family:inherit;font-weight:800;font-size:clamp(14px,2.8vw,19px);color:#fff;
+    box-shadow:0 6px 16px rgba(244,93,146,.28);transition:transform .08s, box-shadow .08s;
+    display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.15;
+  }
+  .menu button .ico{font-size:clamp(24px,5vw,34px);line-height:1}
+  .menu button small{font-weight:700;font-size:11px;opacity:.92}
+  .menu button:hover{transform:translateY(-2px)}
+  .menu button:active{transform:translateY(1px) scale(.98)}
+  .menu button.active{outline:3px solid var(--pink-deep);outline-offset:2px}
+  #btnSolo{background:linear-gradient(160deg,#ffb3cd,#ff8fb5)}
+  #btnLocal{background:linear-gradient(160deg,#ffc46b,#ff9d5c)}
+  #btnAddFriend{background:linear-gradient(160deg,#ff7fae,#f45d92)}
+  #btnRoom{background:linear-gradient(160deg,#c39bff,#9b6bff);box-shadow:0 6px 16px rgba(155,107,255,.35)}
+
+  .panel{
+    background:var(--card);border:2px solid var(--line);border-radius:22px;
+    padding:16px 18px;margin:0 0 12px;box-shadow:0 8px 24px rgba(244,93,146,.14);
+    display:none;
+  }
+  .panel.open{display:block;animation:pop .18s ease-out}
+  @keyframes pop{from{transform:scale(.98);opacity:.4}to{transform:scale(1);opacity:1}}
+  .panel h2{margin:0 0 6px;font-size:22px;color:var(--pink-deep)}
+  .panel p{margin:4px 0 10px;color:var(--muted);font-weight:600;font-size:14px;line-height:1.45}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+  .field{display:flex;flex-direction:column;gap:4px;flex:1 1 160px}
+  .field label{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+  .field input{
+    font-family:inherit;font-size:17px;font-weight:700;color:var(--ink);
+    border:2px solid var(--line);border-radius:14px;padding:10px 12px;background:#fff7fa;outline:none;width:100%;
+  }
+  .field input:focus{border-color:var(--pink)}
+  .btn{
+    border:none;border-radius:14px;padding:12px 18px;cursor:pointer;font-family:inherit;
+    font-weight:800;font-size:16px;color:#fff;background:linear-gradient(160deg,#ff8fb5,#f45d92);
+    box-shadow:0 4px 12px rgba(244,93,146,.3);transition:transform .08s;
+  }
+  .btn:hover{transform:translateY(-1px)} .btn:active{transform:scale(.97)}
+  .btn.secondary{background:linear-gradient(160deg,#c39bff,#9b6bff);box-shadow:0 4px 12px rgba(155,107,255,.3)}
+  .btn.ghost{background:#fff;color:var(--pink-deep);border:2px solid var(--line);box-shadow:none}
+  .btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+
+  .room-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .room-box{background:#fff7fa;border:2px dashed var(--line);border-radius:18px;padding:14px}
+  .room-box h3{margin:0 0 4px;font-size:17px}
+  .code-display{
+    display:none;text-align:center;margin:10px 0;padding:12px;border-radius:16px;
+    background:linear-gradient(160deg,#fff0f6,#ffe3ee);border:2px solid var(--pink);
+  }
+  .code-display .lbl{font-size:12px;font-weight:800;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase}
+  .code-display .code{font-size:clamp(38px,9vw,56px);font-weight:900;letter-spacing:8px;color:var(--pink-deep);line-height:1.1}
+  #joinCode{text-transform:uppercase;letter-spacing:5px;font-size:22px;text-align:center}
+  .status{
+    margin:0 0 12px;padding:11px 16px;border-radius:16px;font-weight:700;font-size:15px;text-align:center;
+    background:#fff;border:2px solid var(--line);color:var(--ink);min-height:46px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .status.err{background:#ffe1e1;border-color:#ffb3b3;color:#8f2436}
+  .status.ok{background:#e2fbf0;border-color:#a7ecc9;color:#14663f}
+
+  /* ===== HUD + canvas ===== */
+  .hud{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;margin:0 0 8px;align-items:stretch}
+  .hud .player{
+    background:#fff;border:2px solid var(--line);border-radius:16px;padding:8px 12px;
+    display:flex;align-items:center;gap:10px;font-weight:800;min-width:0;
+  }
+  .hud .player.p2{flex-direction:row-reverse;text-align:right}
+  .hud .dot{width:20px;height:20px;border-radius:50%;flex:0 0 auto;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+  .hud .p1 .dot{background:var(--yellow)} .hud .p2 .dot{background:var(--pink)}
+  .hud .who{min-width:0}
+  .hud .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+  .hud .sub{font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hud .score{font-size:26px;margin-left:auto}
+  .hud .p2 .score{margin-left:0;margin-right:auto}
+  .hud .mid{display:flex;flex-direction:column;gap:6px;justify-content:center}
+  .hud .mid button{
+    border:2px solid var(--line);background:#fff;border-radius:12px;padding:6px 12px;cursor:pointer;
+    font-family:inherit;font-weight:800;font-size:13px;color:var(--pink-deep);
+  }
+  .stage{position:relative;border-radius:24px;overflow:hidden;border:4px solid #fff;
+         box-shadow:0 14px 34px rgba(244,93,146,.28);background:var(--sky)}
+  canvas{display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+  .touch{position:absolute;inset:auto 0 0 0;display:none;justify-content:space-between;padding:10px;pointer-events:none}
+  .touch .side{display:flex;gap:8px;pointer-events:auto}
+  .touch button{
+    border:3px solid rgba(255,255,255,.9);border-radius:50%;width:64px;height:64px;cursor:pointer;
+    font-size:26px;background:rgba(255,143,181,.75);color:#fff;font-weight:900;
+    display:flex;align-items:center;justify-content:center;flex-direction:column;line-height:1;
+  }
+  .touch button small{font-size:9px;font-weight:800;letter-spacing:.5px}
+  .touch button.item{width:52px;height:52px;font-size:20px;background:rgba(155,107,255,.75);align-self:flex-end}
+  body.touch-ui .touch{display:flex}
+  .help{
+    margin-top:12px;background:#fff;border:2px solid var(--line);border-radius:20px;padding:14px 18px;
+    font-size:14px;line-height:1.65;color:var(--ink);
+  }
+  .help h3{margin:0 0 6px;color:var(--pink-deep);font-size:17px}
+  .help ul{margin:4px 0;padding-left:20px}
+  kbd{background:var(--pink-soft);border:1px solid var(--line);border-bottom-width:3px;border-radius:7px;
+      padding:1px 7px;font-family:inherit;font-weight:800;font-size:12px}
+  footer{text-align:center;color:var(--muted);font-size:12px;font-weight:600;margin-top:14px}
+  @media (max-width:640px){
+    .menu{grid-template-columns:repeat(2,1fr)}
+    .room-grid{grid-template-columns:1fr}
+    .hud .score{font-size:20px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🐤 Flappy Bos <span class="heart">♥</span></h1>
+    <p class="tagline">Terbang, senggol lawan, rebut equip, jadi burung terakhir yang bertahan!</p>
+  </header>
+
+  <!-- Menu halaman depan -->
+  <nav class="menu" aria-label="Menu utama">
+    <button id="btnSolo" type="button"><span class="ico">🐤</span>Main Sendiri<small>1 pemain</small></button>
+    <button id="btnLocal" type="button"><span class="ico">👯</span>Main Berdua<small>1 layar, 2 pemain</small></button>
+    <button id="btnAddFriend" type="button"><span class="ico">👥</span>Add Teman<small>ajak teman main</small></button>
+    <button id="btnRoom" type="button"><span class="ico">🚪</span>Room<small>kode room online</small></button>
+  </nav>
+
+  <!-- Panel Add Teman -->
+  <section class="panel" id="panelAdd" aria-label="Add Teman">
+    <h2>👥 Add Teman</h2>
+    <p>Tulis nama kalian, lalu buat room dan kasih kode room-nya ke temanmu — atau masuk ke room teman pakai kode dari dia. Teman bisa main dari HP/laptop lain, di mana saja.</p>
+    <div class="row">
+      <div class="field"><label for="myName">Nama kamu</label><input id="myName" maxlength="14" value="Bos" autocomplete="off"></div>
+      <div class="field"><label for="friendName">Nama teman</label><input id="friendName" maxlength="14" value="Teman" autocomplete="off"></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" id="btnAddCreate" type="button">🚪 Buat Room</button>
+      <button class="btn secondary" id="btnAddJoin" type="button">🔑 Masuk Room Teman</button>
+    </div>
+  </section>
+
+  <!-- Panel Room -->
+  <section class="panel" id="panelRoom" aria-label="Room online">
+    <h2>🚪 Room Online</h2>
+    <p>Main bareng online pakai kode room. Yang buat room jadi tuan rumah (host), teman masuk pakai kodenya.</p>
+    <div class="room-grid">
+      <div class="room-box">
+        <h3>🏠 Buat Room</h3>
+        <p>Klik buat room, kode room langsung keluar besar-besar. Kirim kodenya ke temanmu.</p>
+        <button class="btn" id="btnCreateRoom" type="button">Buat Room Sekarang</button>
+        <div class="code-display" id="codeDisplay">
+          <div class="lbl">Kode Room Kamu</div>
+          <div class="code" id="roomCodeText">-----</div>
+          <button class="btn ghost" id="btnCopyCode" type="button">📋 Salin Kode</button>
+        </div>
+      </div>
+      <div class="room-box">
+        <h3>🔑 Masuk Room Teman</h3>
+        <p>Minta kode room dari temanmu, ketik di sini, lalu klik masuk.</p>
+        <div class="field"><label for="joinCode">Kode room teman</label>
+          <input id="joinCode" maxlength="5" placeholder="ABC12" autocomplete="off" autocapitalize="characters"></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn secondary" id="btnJoinRoom" type="button">Masuk Room</button>
+        </div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn ghost" id="btnLeaveRoom" type="button" style="display:none">Keluar Room</button>
+    </div>
+  </section>
+
+  <div class="status" id="statusBar">Pilih menu di atas buat mulai main, bos! 🐤</div>
+
+  <div class="hud">
+    <div class="player p1"><span class="dot"></span>
+      <div class="who"><div class="name" id="hudName1">Bos</div><div class="sub" id="hudItem1">Equip: —</div></div>
+      <div class="score" id="hudScore1">0</div>
+    </div>
+    <div class="mid">
+      <button id="btnRematch" type="button" style="display:none">🔁 Main Lagi</button>
+      <button id="btnSound" type="button">🔊 Suara</button>
+    </div>
+    <div class="player p2"><span class="dot"></span>
+      <div class="who"><div class="name" id="hudName2">Teman</div><div class="sub" id="hudItem2">Equip: —</div></div>
+      <div class="score" id="hudScore2">0</div>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="game" width="960" height="540" aria-label="Arena game Flappy Bos"></canvas>
+    <div class="touch" id="touchUi">
+      <div class="side">
+        <button type="button" id="touchFlap1">⬆<small>P1</small></button>
+        <button type="button" class="item" id="touchItem1">🎁<small>EQUIP</small></button>
+      </div>
+      <div class="side">
+        <button type="button" class="item" id="touchItem2">🎁<small>EQUIP</small></button>
+        <button type="button" id="touchFlap2">⬆<small>P2</small></button>
+      </div>
+    </div>
+  </div>
+
+  <section class="help">
+    <h3>🎮 Cara main</h3>
+    <ul>
+      <li><b>Sendiri:</b> <kbd>Spasi</kbd>/<kbd>W</kbd>/klik/ketuk buat mengepak, <kbd>S</kbd> atau <kbd>E</kbd> buat pakai equip.</li>
+      <li><b>Berdua 1 layar:</b> Pemain 1 (kuning) <kbd>W</kbd> mengepak, <kbd>S</kbd> equip. Pemain 2 (pink) <kbd>↑</kbd> mengepak, <kbd>↓</kbd> equip. Di HP: ketuk sisi kiri/kanan layar.</li>
+      <li><b>Online:</b> klik <b>Add Teman</b> atau <b>Room</b> di halaman depan, buat room, kirim kode room ke teman. Teman klik Room lalu masuk pakai kode itu. Di online kamu mengepak pakai <kbd>Spasi</kbd>/<kbd>W</kbd>/ketuk, equip pakai <kbd>S</kbd>/<kbd>E</kbd>.</li>
+      <li><b>Senggol-senggolan:</b> dua burung bisa saling tabrakan dan dorong-dorongan. Dorong lawan ke pipa atau ke tanah biar dia kalah. Yang bertahan terakhir menang ronde!</li>
+      <li><b>Equip</b> muncul melayang di arena, terbang menembusnya buat mengambil (maksimal pegang 1, sekali pakai habis):
+        🪢 <b>Tali</b> narik lawan ke arahmu,
+        ❄️ <b>Bola Salju</b> dilempar buat dorong + bekukan lawan,
+        🛡️ <b>Perisai</b> menahan 1x tabrakan fatal,
+        🧲 <b>Magnet</b> menarik equip ke arahmu,
+        🍄 <b>Raksasa</b> badan membesar dan senggolan makin kuat,
+        ⚡ <b>Petir</b> menyambar lawan sampai jatuh.</li>
+      <li><kbd>P</kbd> jeda (mode lokal), <kbd>R</kbd> main lagi setelah ronde selesai.</li>
+    </ul>
+  </section>
+  <footer>Flappy Bos ♥ dibuat buat main bareng teman</footer>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+"use strict";
+/* ============================================================
+   Flappy Bos — dua pemain, senggol-senggolan, equip, online
+   kode room (PeerJS, host yang mensimulasikan game).
+   ============================================================ */
+const W = 960, H = 540, GROUND_H = 64, PLAY_H = H - GROUND_H;
+const GRAVITY = 1550, FLAP_VY = -465, MAX_FALL = 780;
+const PEER_PREFIX = "flappy-bos-room-";
+const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+const ITEMS = {
+  tali:    { label: "Tali",       emoji: "🪢", color: "#c98a4b" },
+  salju:   { label: "Bola Salju", emoji: "❄️", color: "#7fd4ff" },
+  perisai: { label: "Perisai",    emoji: "🛡️", color: "#8be08b" },
+  magnet:  { label: "Magnet",     emoji: "🧲", color: "#ff7f7f" },
+  raksasa: { label: "Raksasa",    emoji: "🍄", color: "#ff9d5c" },
+  petir:   { label: "Petir",      emoji: "⚡", color: "#ffd93d" }
+};
+const ITEM_KEYS = Object.keys(ITEMS);
+
+function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
+function rand(a, b){ return a + Math.random() * (b - a); }
+function cleanName(s, fallback){
+  const n = String(s == null ? "" : s).replace(/[<>&"']/g, "").trim().slice(0, 14);
+  return n || fallback;
+}
+function generateRoomCode(){
+  let c = "";
+  for (let i = 0; i < 5; i++) c += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+  return c;
+}
+function peerIdForCode(code){ return PEER_PREFIX + String(code).trim().toLowerCase(); }
+function normalizeCode(s){ return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5); }
+
+/* ---------------- State & simulasi (host / lokal) ---------------- */
+let nextId = 1;
+function makeBird(idx, name){
+  return {
+    idx, name, homeX: idx === 0 ? 250 : 350,
+    x: idx === 0 ? 250 : 350, y: idx === 0 ? 215 : 300,
+    vx: 0, vy: 0, r: 18, baseR: 18, rot: 0,
+    alive: true, score: 0, item: null,
+    stun: 0, freeze: 0, shield: 0, magnet: 0, giant: 0, invuln: 0,
+    flapAnim: 0, deadAt: 0
+  };
+}
+function createState(mode, names, wins){
+  return {
+    mode,                       // 'solo' | 'local' | 'online'
+    phase: "ready",             // ready | countdown | playing | over
+    time: 0, countdown: 0, message: "", winner: -1,
+    birds: [makeBird(0, names[0]), makeBird(1, names[1])],
+    pipes: [], items: [], projectiles: [], particles: [], effects: [], floats: [],
+    pipeTimer: 0.9, itemTimer: 2.6, speed: 215, gap: 158,
+    wins: wins ? wins.slice() : [0, 0], paused: false
+  };
+}
+function resetRound(state){
+  const wins = state.wins, mode = state.mode;
+  const names = [state.birds[0].name, state.birds[1].name];
+  const fresh = createState(mode, names, wins);
+  Object.assign(state, fresh);
+  return state;
+}
+function activeBirds(state){
+  return state.mode === "solo" ? [state.birds[0]] : state.birds;
+}
+function opponentOf(state, bird){
+  const other = state.birds[1 - bird.idx];
+  return (state.mode !== "solo" && other && other.alive) ? other : null;
+}
+function addFloat(state, x, y, text, color){
+  state.floats.push({ id: nextId++, x, y, text, color: color || "#5b2a3d", life: 1.1 });
+}
+function burst(state, x, y, color, n){
+  for (let i = 0; i < (n || 12); i++){
+    const a = Math.random() * Math.PI * 2, sp = rand(40, 230);
+    state.particles.push({ id: nextId++, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60,
+      life: rand(0.35, 0.8), maxLife: 0.8, color, size: rand(2.5, 5.5) });
+  }
+}
+
+function applyFlap(state, idx){
+  const b = state.birds[idx];
+  if (!b || !b.alive || state.paused) return false;
+  if (state.phase === "ready" && state.mode !== "online"){
+    state.phase = "playing";
+  }
+  if (state.phase !== "playing") return false;
+  if (b.stun > 0 || b.freeze > 0) return false;
+  b.vy = FLAP_VY;
+  b.flapAnim = 0.28;
+  return true;
+}
+
+function useItem(state, idx){
+  const b = state.birds[idx];
+  if (!b || !b.alive || !b.item || state.phase !== "playing" || state.paused) return false;
+  if (b.stun > 0 || b.freeze > 0) return false;
+  const kind = b.item;
+  b.item = null;
+  const foe = opponentOf(state, b);
+  addFloat(state, b.x, b.y - 34, ITEMS[kind].emoji + " " + ITEMS[kind].label + "!", ITEMS[kind].color);
+
+  if (kind === "perisai"){ b.shield = 7; burst(state, b.x, b.y, "#8be08b", 10); }
+  else if (kind === "magnet"){ b.magnet = 6; }
+  else if (kind === "raksasa"){ b.giant = 6; burst(state, b.x, b.y, "#ff9d5c", 14); }
+  else if (kind === "tali"){
+    if (foe){
+      state.effects.push({ id: nextId++, kind: "rope", from: b.idx, to: foe.idx, life: 0.55 });
+      const dx = b.x - foe.x, dy = b.y - foe.y, d = Math.max(40, Math.hypot(dx, dy));
+      foe.vx += (dx / d) * 560; foe.vy += (dy / d) * 560 - 120;
+      foe.stun = Math.max(foe.stun, 0.3);
+      burst(state, foe.x, foe.y, "#c98a4b", 8);
+    } else { b.magnet = Math.max(b.magnet, 3); }
+  }
+  else if (kind === "salju"){
+    const dir = foe && foe.x < b.x ? -1 : 1;
+    const aimVy = foe ? clamp((foe.y - b.y) * 1.6, -260, 260) : 0;
+    state.projectiles.push({ id: nextId++, kind: "salju", owner: b.idx,
+      x: b.x + dir * (b.r + 12), y: b.y, vx: dir * 560, vy: aimVy, r: 13, life: 2.2 });
+  }
+  else if (kind === "petir"){
+    if (foe){
+      state.effects.push({ id: nextId++, kind: "bolt", from: b.idx, to: foe.idx, life: 0.4 });
+      if (foe.shield > 0){ foe.shield = 0; foe.invuln = Math.max(foe.invuln, 1);
+        addFloat(state, foe.x, foe.y - 36, "🛡️ Ditahan perisai!", "#3f9e4d"); }
+      else { foe.stun = Math.max(foe.stun, 0.95); foe.vy = Math.max(foe.vy, 360); foe.vx -= 160; }
+      burst(state, foe.x, foe.y, "#ffd93d", 16);
+    } else {
+      const p = state.pipes.find(pipe => pipe.x + 78 > b.x);
+      if (p){ burst(state, p.x + 39, p.gapY, "#ffd93d", 22); state.pipes = state.pipes.filter(q => q !== p); b.score += 1; }
+    }
+  }
+  return true;
+}
+
+function killBird(state, b, cause){
+  if (!b.alive) return;
+  if (b.shield > 0 && cause !== "tanah-keras"){
+    b.shield = 0; b.invuln = 1.3; b.vy = -400; b.vx -= 240;
+    b.y = clamp(b.y, b.r + 4, PLAY_H - b.r - 6);
+    addFloat(state, b.x, b.y - 38, "🛡️ Perisai menyelamatkan!", "#3f9e4d");
+    burst(state, b.x, b.y, "#8be08b", 16);
+    return;
+  }
+  b.alive = false; b.deadAt = state.time;
+  burst(state, b.x, b.y, b.idx === 0 ? "#ffd93d" : "#ff8fb5", 26);
+  const alive = activeBirds(state).filter(x => x.alive);
+  if (state.mode === "solo" || alive.length <= 1){
+    state.phase = "over";
+    state.winner = alive.length === 1 ? alive[0].idx : -1;
+    if (state.winner >= 0) state.wins[state.winner] += 1;
+    state.message = state.mode === "solo"
+      ? "Game over! Skor kamu " + b.score + "."
+      : (state.winner >= 0
+          ? "🏆 " + state.birds[state.winner].name + " menang ronde ini!"
+          : "Seri! Dua-duanya jatuh bareng.");
+  }
+}
+
+function circleRect(cx, cy, r, rx, ry, rw, rh){
+  const nx = clamp(cx, rx, rx + rw), ny = clamp(cy, ry, ry + rh);
+  const dx = cx - nx, dy = cy - ny;
+  return dx * dx + dy * dy < r * r;
+}
+
+function stepGame(state, dt){
+  state.time += dt;
+  // partikel & teks melayang selalu jalan biar tetap hidup
+  for (const p of state.particles){ p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; }
+  state.particles = state.particles.filter(p => p.life > 0);
+  for (const f of state.floats){ f.life -= dt; f.y -= 42 * dt; }
+  state.floats = state.floats.filter(f => f.life > 0);
+  for (const e of state.effects) e.life -= dt;
+  state.effects = state.effects.filter(e => e.life > 0);
+
+  if (state.paused) return;
+  if (state.phase === "countdown"){
+    state.countdown -= dt;
+    if (state.countdown <= 0){ state.phase = "playing"; state.message = ""; }
+    return;
+  }
+  if (state.phase !== "playing"){
+    for (const b of activeBirds(state)){
+      if (b.alive) b.y += Math.sin(state.time * 3 + b.idx * 1.7) * 14 * dt;
+    }
+    return;
+  }
+
+  const best = Math.max(...activeBirds(state).map(b => b.score));
+  state.speed = 215 + Math.min(95, best * 5);
+  state.gap = Math.max(130, 158 - best * 1.6);
+
+  // pipa
+  state.pipeTimer -= dt;
+  if (state.pipeTimer <= 0){
+    state.pipeTimer = rand(1.35, 1.6);
+    state.pipes.push({ id: nextId++, x: W + 40, gapY: rand(130, PLAY_H - 130),
+      gap: state.gap, scored: [false, false] });
+  }
+  for (const p of state.pipes) p.x -= state.speed * dt;
+  state.pipes = state.pipes.filter(p => p.x > -110);
+
+  // equip melayang
+  state.itemTimer -= dt;
+  if (state.itemTimer <= 0){
+    state.itemTimer = rand(3.6, 6.2);
+    state.items.push({ id: nextId++, kind: ITEM_KEYS[Math.floor(Math.random() * ITEM_KEYS.length)],
+      x: W + 40, y: rand(90, PLAY_H - 90), bob: rand(0, 6.28) });
+  }
+  for (const it of state.items){ it.x -= state.speed * dt; it.bob += dt * 3; }
+
+  // burung
+  for (const b of activeBirds(state)){
+    if (!b.alive) continue;
+    b.stun = Math.max(0, b.stun - dt);
+    b.freeze = Math.max(0, b.freeze - dt);
+    b.shield = Math.max(0, b.shield - dt);
+    b.magnet = Math.max(0, b.magnet - dt);
+    b.giant = Math.max(0, b.giant - dt);
+    b.invuln = Math.max(0, b.invuln - dt);
+    b.flapAnim = Math.max(0, b.flapAnim - dt);
+    b.r += (((b.giant > 0) ? 29 : b.baseR) - b.r) * Math.min(1, dt * 8);
+
+    b.vy = Math.min(MAX_FALL, b.vy + GRAVITY * dt);
+    // pegas balik ke posisi rumah biar senggolan terasa tapi tidak hilang
+    b.vx += (b.homeX - b.x) * 2.6 * dt;
+    b.vx *= Math.pow(0.32, dt);
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    b.x = clamp(b.x, 46, W - 70);
+    b.rot = clamp(b.vy / 620, -0.45, 1.15) + (b.stun > 0 ? Math.sin(state.time * 26) * 0.22 : 0);
+
+    if (b.y < b.r){ b.y = b.r; b.vy = Math.max(b.vy, 30); }
+    if (b.y + b.r >= PLAY_H){
+      b.y = PLAY_H - b.r;
+      if (b.invuln <= 0) killBird(state, b, "tanah");
+    }
+    // skor & tabrakan pipa
+    for (const p of state.pipes){
+      if (!p.scored[b.idx] && p.x + 78 < b.x - b.r){
+        p.scored[b.idx] = true; b.score += 1;
+        addFloat(state, b.x + 26, b.y - 30, "+1", "#f45d92");
+      }
+      if (b.alive && b.invuln <= 0){
+        const topH = p.gapY - p.gap / 2, botY = p.gapY + p.gap / 2;
+        if (circleRect(b.x, b.y, b.r - 2, p.x, -6, 78, topH + 6) ||
+            circleRect(b.x, b.y, b.r - 2, p.x, botY, 78, PLAY_H - botY + 6)){
+          killBird(state, b, "pipa");
+        }
+      }
+    }
+    // magnet menarik equip
+    if (b.magnet > 0){
+      for (const it of state.items){
+        const dx = b.x - it.x, dy = b.y - it.y, d = Math.hypot(dx, dy);
+        if (d < 300 && d > 1){ it.x += (dx / d) * 340 * dt; it.y += (dy / d) * 340 * dt; }
+      }
+    }
+  }
+
+  // ambil equip
+  state.items = state.items.filter(it => {
+    if (it.x < -50) return false;
+    for (const b of activeBirds(state)){
+      if (b.alive && !b.item && Math.hypot(b.x - it.x, b.y - it.y) < b.r + 24){
+        b.item = it.kind;
+        addFloat(state, b.x, b.y - 36, ITEMS[it.kind].emoji + " " + ITEMS[it.kind].label, ITEMS[it.kind].color);
+        burst(state, it.x, it.y, ITEMS[it.kind].color, 10);
+        return false;
+      }
+    }
+    return true;
+  });
+
+  // proyektil bola salju
+  for (const pr of state.projectiles){
+    pr.life -= dt; pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.vy += 240 * dt;
+    const foe = state.birds[1 - pr.owner];
+    if (state.mode !== "solo" && foe.alive && Math.hypot(foe.x - pr.x, foe.y - pr.y) < foe.r + pr.r){
+      pr.life = 0;
+      if (foe.shield > 0){ foe.shield = 0; foe.invuln = Math.max(foe.invuln, 1);
+        addFloat(state, foe.x, foe.y - 36, "🛡️ Ditahan perisai!", "#3f9e4d"); }
+      else {
+        foe.vx += Math.sign(pr.vx || 1) * 430; foe.vy = Math.max(foe.vy, 240);
+        foe.freeze = Math.max(foe.freeze, 1.0); foe.stun = Math.max(foe.stun, 0.45);
+        addFloat(state, foe.x, foe.y - 36, "❄️ Beku!", "#3d9bd6");
+      }
+      burst(state, pr.x, pr.y, "#bdeaff", 16);
+    } else if (state.mode === "solo"){
+      const p = state.pipes.find(pipe => pr.x > pipe.x && pr.x < pipe.x + 78 &&
+        (pr.y < pipe.gapY - pipe.gap / 2 || pr.y > pipe.gapY + pipe.gap / 2));
+      if (p){ pr.life = 0; burst(state, pr.x, pr.y, "#bdeaff", 18);
+        state.pipes = state.pipes.filter(q => q !== p); state.birds[0].score += 1; }
+    }
+  }
+  state.projectiles = state.projectiles.filter(p => p.life > 0 && p.x > -60 && p.x < W + 60);
+
+  // senggol-senggolan antar burung
+  if (state.mode !== "solo"){
+    const [a, c] = state.birds;
+    if (a.alive && c.alive){
+      let dx = c.x - a.x, dy = c.y - a.y;
+      let d = Math.hypot(dx, dy);
+      const minD = a.r + c.r;
+      if (d < minD){
+        if (d < 0.01){ dx = 1; dy = 0; d = 1; }
+        const nx = dx / d, ny = dy / d, overlap = minD - d;
+        const ma = a.giant > 0 ? 2.3 : 1, mc = c.giant > 0 ? 2.3 : 1;
+        a.x -= nx * overlap * (mc / (ma + mc)); a.y -= ny * overlap * (mc / (ma + mc));
+        c.x += nx * overlap * (ma / (ma + mc)); c.y += ny * overlap * (ma / (ma + mc));
+        const rvx = c.vx - a.vx, rvy = c.vy - a.vy;
+        const closing = -(rvx * nx + rvy * ny);
+        const impulse = Math.max(150, closing * 1.25 + 130);
+        a.vx -= nx * impulse * (mc / (ma + mc)) * 1.6;
+        a.vy -= ny * impulse * (mc / (ma + mc)) * 1.6;
+        c.vx += nx * impulse * (ma / (ma + mc)) * 1.6;
+        c.vy += ny * impulse * (ma / (ma + mc)) * 1.6;
+        if (impulse > 210){
+          const victim = ma > mc ? c : (mc > ma ? a : (a.vy > c.vy ? c : a));
+          victim.stun = Math.max(victim.stun, 0.32);
+          addFloat(state, (a.x + c.x) / 2, (a.y + c.y) / 2 - 30, "💥 Senggol!", "#f45d92");
+        }
+        burst(state, (a.x + c.x) / 2, (a.y + c.y) / 2, "#ffffff", 8);
+      }
+    }
+  }
+}
+
+/* ---------------- Snapshot online + interpolasi ---------------- */
+function makeSnapshot(state){
+  return {
+    mode: state.mode, phase: state.phase, time: state.time,
+    countdown: state.countdown, message: state.message, winner: state.winner,
+    wins: state.wins.slice(), paused: state.paused,
+    birds: state.birds.map(b => ({ idx: b.idx, name: b.name, homeX: b.homeX, x: b.x, y: b.y,
+      vx: b.vx, vy: b.vy, r: b.r, baseR: b.baseR, rot: b.rot, alive: b.alive, score: b.score,
+      item: b.item, stun: b.stun, freeze: b.freeze, shield: b.shield, magnet: b.magnet,
+      giant: b.giant, invuln: b.invuln, flapAnim: b.flapAnim })),
+    pipes: state.pipes.map(p => ({ id: p.id, x: p.x, gapY: p.gapY, gap: p.gap })),
+    items: state.items.map(i => ({ id: i.id, kind: i.kind, x: i.x, y: i.y, bob: i.bob })),
+    projectiles: state.projectiles.map(p => ({ id: p.id, kind: p.kind, owner: p.owner,
+      x: p.x, y: p.y, vx: p.vx, vy: p.vy, r: p.r })),
+    particles: state.particles.slice(-40).map(p => ({ id: p.id, x: p.x, y: p.y, life: p.life,
+      maxLife: p.maxLife, color: p.color, size: p.size })),
+    effects: state.effects.map(e => ({ id: e.id, kind: e.kind, from: e.from, to: e.to, life: e.life })),
+    floats: state.floats.map(f => ({ id: f.id, x: f.x, y: f.y, text: f.text, color: f.color, life: f.life }))
+  };
+}
+function lerp(a, b, t){ return a + (b - a) * t; }
+function interpEntities(aList, bList, t, fields){
+  const aMap = new Map((aList || []).map(e => [e.id, e]));
+  return (bList || []).map(be => {
+    const ae = aMap.get(be.id);
+    if (!ae) return Object.assign({}, be);
+    const out = Object.assign({}, be);
+    for (const f of fields) if (typeof ae[f] === "number" && typeof be[f] === "number") out[f] = lerp(ae[f], be[f], t);
+    return out;
+  });
+}
+function interpolateSnapshots(a, b, t){
+  if (!a) return b;
+  if (!b) return a;
+  const out = Object.assign({}, b);
+  out.time = lerp(a.time, b.time, t);
+  out.countdown = lerp(a.countdown || 0, b.countdown || 0, t);
+  out.birds = b.birds.map((bb, i) => {
+    const ab = a.birds[i] || bb;
+    const o = Object.assign({}, bb);
+    for (const f of ["x", "y", "vx", "vy", "r", "rot"]) o[f] = lerp(ab[f], bb[f], t);
+    return o;
+  });
+  out.pipes = interpEntities(a.pipes, b.pipes, t, ["x", "gapY", "gap"]);
+  out.items = interpEntities(a.items, b.items, t, ["x", "y", "bob"]);
+  out.projectiles = interpEntities(a.projectiles, b.projectiles, t, ["x", "y"]);
+  out.particles = interpEntities(a.particles, b.particles, t, ["x", "y", "life"]);
+  out.floats = interpEntities(a.floats, b.floats, t, ["x", "y", "life"]);
+  return out;
+}
+
+/* ---------------- Gambar ---------------- */
+function roundRect(ctx, x, y, w, h, r){
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function drawBird(ctx, b, time){
+  if (!b.alive && b.y > PLAY_H + 40) return;
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  ctx.rotate(b.alive ? b.rot : 1.9);
+  if (b.invuln > 0 && Math.floor(time * 14) % 2 === 0) ctx.globalAlpha = 0.45;
+  const body = b.idx === 0 ? "#ffd93d" : "#ff8fb5";
+  const belly = b.idx === 0 ? "#fff3b0" : "#ffe3ee";
+  const wing = b.idx === 0 ? "#f5b301" : "#f45d92";
+  // ekor
+  ctx.fillStyle = wing;
+  ctx.beginPath(); ctx.moveTo(-b.r * 0.8, 0); ctx.lineTo(-b.r * 1.45, -b.r * 0.42);
+  ctx.lineTo(-b.r * 1.3, b.r * 0.34); ctx.closePath(); ctx.fill();
+  // badan
+  ctx.fillStyle = body;
+  ctx.beginPath(); ctx.ellipse(0, 0, b.r * 1.12, b.r * 0.94, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = belly;
+  ctx.beginPath(); ctx.ellipse(b.r * 0.22, b.r * 0.38, b.r * 0.62, b.r * 0.44, 0, 0, Math.PI * 2); ctx.fill();
+  // sayap mengepak
+  const flap = b.flapAnim > 0 ? Math.sin((0.28 - b.flapAnim) / 0.28 * Math.PI) : Math.sin(time * 6 + b.idx) * 0.25;
+  ctx.save();
+  ctx.translate(-b.r * 0.15, b.r * 0.1);
+  ctx.rotate(-0.5 - flap * 0.85);
+  ctx.fillStyle = wing;
+  ctx.beginPath(); ctx.ellipse(-b.r * 0.42, 0, b.r * 0.58, b.r * 0.34, -0.35, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  // jambul
+  ctx.strokeStyle = wing; ctx.lineWidth = 3.4; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(-2, -b.r * 0.9); ctx.quadraticCurveTo(2, -b.r * 1.35, 9, -b.r * 1.28); ctx.stroke();
+  // mata
+  if (b.freeze > 0 || b.stun > 0){
+    ctx.strokeStyle = "#5b2a3d"; ctx.lineWidth = 2.6;
+    const ex = b.r * 0.48, ey = -b.r * 0.28, s = 4.6;
+    ctx.beginPath();
+    ctx.moveTo(ex - s, ey - s); ctx.lineTo(ex + s, ey + s);
+    ctx.moveTo(ex + s, ey - s); ctx.lineTo(ex - s, ey + s); ctx.stroke();
+  } else {
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(b.r * 0.48, -b.r * 0.28, b.r * 0.34, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#40222f";
+    ctx.beginPath(); ctx.arc(b.r * 0.6, -b.r * 0.28, b.r * 0.17, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(b.r * 0.66, -b.r * 0.36, b.r * 0.06, 0, Math.PI * 2); ctx.fill();
+  }
+  // pipi + paruh
+  ctx.fillStyle = "rgba(244,93,146,.55)";
+  ctx.beginPath(); ctx.arc(b.r * 0.34, b.r * 0.18, b.r * 0.2, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#ff8c42";
+  ctx.beginPath();
+  ctx.moveTo(b.r * 0.78, -b.r * 0.08); ctx.lineTo(b.r * 1.38, b.r * 0.1); ctx.lineTo(b.r * 0.74, b.r * 0.3);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+
+  if (b.shield > 0){
+    ctx.save();
+    ctx.strokeStyle = "rgba(90,210,130,.9)"; ctx.lineWidth = 3.5;
+    ctx.setLineDash([9, 7]); ctx.lineDashOffset = -time * 34;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 11, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+  if (b.freeze > 0){
+    ctx.save();
+    ctx.fillStyle = "rgba(170,225,255,.5)";
+    roundRect(ctx, b.x - b.r - 5, b.y - b.r - 5, (b.r + 5) * 2, (b.r + 5) * 2, 12); ctx.fill();
+    ctx.strokeStyle = "#7fd4ff"; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.restore();
+  }
+  if (b.stun > 0 && b.freeze <= 0){
+    ctx.save(); ctx.font = "15px sans-serif"; ctx.textAlign = "center";
+    for (let i = 0; i < 3; i++){
+      const a = time * 5 + i * 2.1;
+      ctx.fillText("⭐", b.x + Math.cos(a) * (b.r + 4), b.y - b.r - 8 + Math.sin(a) * 5);
+    }
+    ctx.restore();
+  }
+  // nama di atas burung
+  ctx.save();
+  ctx.font = "800 14px 'Segoe UI',system-ui,sans-serif"; ctx.textAlign = "center";
+  const label = b.name + (b.item ? " " + ITEMS[b.item].emoji : "");
+  const tw = ctx.measureText(label).width + 16;
+  ctx.fillStyle = "rgba(255,255,255,.88)";
+  roundRect(ctx, b.x - tw / 2, b.y - b.r - 34, tw, 21, 10); ctx.fill();
+  ctx.fillStyle = "#5b2a3d";
+  ctx.fillText(label, b.x, b.y - b.r - 19);
+  ctx.restore();
+}
+
+function render(ctx, state){
+  const time = state.time || 0;
+  // langit
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#aee7ff"); sky.addColorStop(0.55, "#d8f4ff"); sky.addColorStop(1, "#ffe3ee");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  // matahari + awan
+  ctx.fillStyle = "#fff3a6";
+  ctx.beginPath(); ctx.arc(862, 74, 38, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.92)";
+  for (let i = 0; i < 6; i++){
+    const cx = ((i * 190 + 60 - time * 17) % (W + 220) + W + 220) % (W + 220) - 110;
+    const cy = 52 + (i % 3) * 44;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 46, 19, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + 32, cy + 5, 34, 15, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx - 34, cy + 6, 30, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // bukit
+  ctx.fillStyle = "#b9ecc9";
+  for (let i = 0; i < 5; i++){
+    const hx = ((i * 260 - time * 34) % (W + 320) + W + 320) % (W + 320) - 160;
+    ctx.beginPath(); ctx.ellipse(hx, PLAY_H + 26, 170, 86, 0, Math.PI, Math.PI * 2); ctx.fill();
+  }
+  // pipa
+  for (const p of state.pipes){
+    const topH = p.gapY - p.gap / 2, botY = p.gapY + p.gap / 2;
+    const grad = ctx.createLinearGradient(p.x, 0, p.x + 78, 0);
+    grad.addColorStop(0, "#4fbf67"); grad.addColorStop(0.35, "#7fe08f"); grad.addColorStop(1, "#3da354");
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = "#2e7d43"; ctx.lineWidth = 3;
+    roundRect(ctx, p.x, -8, 78, topH + 8, 8); ctx.fill(); ctx.stroke();
+    roundRect(ctx, p.x - 5, topH - 30, 88, 30, 9); ctx.fill(); ctx.stroke();
+    roundRect(ctx, p.x, botY, 78, PLAY_H - botY + 8, 8); ctx.fill(); ctx.stroke();
+    roundRect(ctx, p.x - 5, botY, 88, 30, 9); ctx.fill(); ctx.stroke();
+  }
+  // equip melayang
+  for (const it of state.items){
+    const y = it.y + Math.sin(it.bob) * 7;
+    ctx.save();
+    ctx.shadowColor = ITEMS[it.kind].color; ctx.shadowBlur = 18;
+    ctx.fillStyle = "rgba(255,255,255,.95)";
+    ctx.beginPath(); ctx.arc(it.x, y, 24, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = ITEMS[it.kind].color; ctx.lineWidth = 3.5; ctx.stroke();
+    ctx.font = "25px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(ITEMS[it.kind].emoji, it.x, y + 1);
+    ctx.restore();
+  }
+  // efek tali / petir
+  for (const e of state.effects){
+    const from = state.birds[e.from], to = state.birds[e.to];
+    if (!from || !to) continue;
+    ctx.save();
+    if (e.kind === "rope"){
+      ctx.strokeStyle = "#a96f35"; ctx.lineWidth = 5; ctx.setLineDash([11, 7]);
+      ctx.beginPath(); ctx.moveTo(from.x, from.y);
+      ctx.quadraticCurveTo((from.x + to.x) / 2, (from.y + to.y) / 2 + 34, to.x, to.y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = "22px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("🪢", to.x, to.y - to.r - 12);
+    } else if (e.kind === "bolt"){
+      ctx.strokeStyle = "#ffd93d"; ctx.lineWidth = 5; ctx.lineJoin = "round";
+      ctx.shadowColor = "#ffd93d"; ctx.shadowBlur = 16;
+      ctx.beginPath();
+      let x = to.x + 16, y = 0;
+      ctx.moveTo(x, y);
+      while (y < to.y - to.r){ y += 42; x += (Math.random() - 0.5) * 44; ctx.lineTo(x, Math.min(y, to.y - to.r)); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // proyektil
+  for (const pr of state.projectiles){
+    ctx.save();
+    ctx.fillStyle = "#eaf7ff"; ctx.strokeStyle = "#7fd4ff"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(pr.x, pr.y, pr.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.font = "17px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("❄️", pr.x, pr.y + 1);
+    ctx.restore();
+  }
+  // burung
+  const birds = state.mode === "solo" ? [state.birds[0]] : state.birds;
+  for (const b of birds) drawBird(ctx, b, time);
+  // partikel
+  for (const p of state.particles){
+    ctx.save();
+    ctx.globalAlpha = clamp(p.life / (p.maxLife || 0.8), 0, 1);
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  // tanah
+  ctx.fillStyle = "#8fe3a8"; ctx.fillRect(0, PLAY_H, W, 16);
+  ctx.fillStyle = "#f7d9a0"; ctx.fillRect(0, PLAY_H + 16, W, GROUND_H - 16);
+  ctx.fillStyle = "rgba(214,164,92,.65)";
+  for (let i = 0; i < 14; i++){
+    const gx = ((i * 84 - time * (state.speed || 215)) % (W + 84) + W + 84) % (W + 84) - 42;
+    ctx.save(); ctx.translate(gx, PLAY_H + 16); ctx.rotate(0.6);
+    ctx.fillRect(-7, 0, 14, GROUND_H); ctx.restore();
+  }
+  // teks melayang
+  ctx.save(); ctx.textAlign = "center"; ctx.font = "900 19px 'Segoe UI',system-ui,sans-serif";
+  for (const f of state.floats){
+    ctx.globalAlpha = clamp(f.life, 0, 1);
+    ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,255,255,.9)";
+    ctx.strokeText(f.text, f.x, f.y);
+    ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.restore();
+  // skor besar di tengah
+  ctx.save(); ctx.textAlign = "center";
+  ctx.font = "900 54px 'Segoe UI',system-ui,sans-serif";
+  ctx.lineWidth = 8; ctx.strokeStyle = "rgba(91,42,61,.35)";
+  const scoreText = state.mode === "solo"
+    ? String(state.birds[0].score)
+    : state.birds[0].score + "  :  " + state.birds[1].score;
+  ctx.strokeText(scoreText, W / 2, 74);
+  ctx.fillStyle = "#ffffff"; ctx.fillText(scoreText, W / 2, 74);
+  ctx.font = "800 16px 'Segoe UI',system-ui,sans-serif";
+  ctx.fillStyle = "rgba(91,42,61,.75)";
+  if (state.mode !== "solo")
+    ctx.fillText("Menang ronde: " + state.wins[0] + " — " + state.wins[1], W / 2, 100);
+  ctx.restore();
+  // overlay fase
+  ctx.save(); ctx.textAlign = "center";
+  if (state.phase === "countdown"){
+    ctx.fillStyle = "rgba(255,240,246,.45)"; ctx.fillRect(0, 0, W, H);
+    ctx.font = "900 110px 'Segoe UI',system-ui,sans-serif";
+    ctx.fillStyle = "#f45d92";
+    ctx.fillText(String(Math.max(1, Math.ceil(state.countdown))), W / 2, H / 2 + 36);
+    ctx.font = "800 24px 'Segoe UI',system-ui,sans-serif"; ctx.fillStyle = "#5b2a3d";
+    ctx.fillText("Siap-siap…", W / 2, H / 2 + 86);
+  } else if (state.phase === "ready"){
+    ctx.font = "900 34px 'Segoe UI',system-ui,sans-serif"; ctx.fillStyle = "#f45d92";
+    ctx.fillText(state.mode === "online" ? "Menunggu teman masuk room…" : "Siap terbang?", W / 2, 168);
+    ctx.font = "700 19px 'Segoe UI',system-ui,sans-serif"; ctx.fillStyle = "#5b2a3d";
+    ctx.fillText(state.mode === "solo" ? "Tekan Spasi / klik / ketuk buat mulai"
+      : state.mode === "local" ? "P1 tekan W, P2 tekan ↑ buat mulai — senggol lawannya!"
+      : "Kode room ada di panel Room di atas", W / 2, 200);
+  } else if (state.phase === "over"){
+    ctx.fillStyle = "rgba(91,42,61,.34)"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(255,255,255,.96)";
+    roundRect(ctx, W / 2 - 300, H / 2 - 112, 600, 224, 28); ctx.fill();
+    ctx.strokeStyle = "#ffd0e0"; ctx.lineWidth = 3; ctx.stroke();
+    ctx.font = "900 36px 'Segoe UI',system-ui,sans-serif"; ctx.fillStyle = "#f45d92";
+    ctx.fillText(state.winner >= 0 && state.mode !== "solo" ? "🏆 Ronde Selesai!" : "💥 Game Over", W / 2, H / 2 - 48);
+    ctx.font = "800 23px 'Segoe UI',system-ui,sans-serif"; ctx.fillStyle = "#5b2a3d";
+    ctx.fillText(state.message || "", W / 2, H / 2 - 4);
+    ctx.font = "700 19px 'Segoe UI',system-ui,sans-serif"; ctx.fillStyle = "#9a6379";
+    ctx.fillText("Skor " + state.birds[0].name + " " + state.birds[0].score +
+      (state.mode === "solo" ? "" : "  •  " + state.birds[1].name + " " + state.birds[1].score), W / 2, H / 2 + 36);
+    ctx.fillText("Klik tombol Main Lagi atau tekan R", W / 2, H / 2 + 74);
+  } else if (state.paused){
+    ctx.fillStyle = "rgba(91,42,61,.34)"; ctx.fillRect(0, 0, W, H);
+    ctx.font = "900 46px 'Segoe UI',system-ui,sans-serif"; ctx.fillStyle = "#fff";
+    ctx.fillText("⏸ Jeda", W / 2, H / 2);
+  }
+  ctx.restore();
+}
+
+/* ---------------- UI, input, online ---------------- */
+const IS_BROWSER = typeof document !== "undefined" && !!document.getElementById;
+let ui = null;
+let app = {
+  mode: "solo",            // solo | local | online-host | online-guest
+  state: createState("solo", ["Bos", "Teman"]),
+  peer: null, conn: null, roomCode: "", isHost: false,
+  snapBuffer: [], lastSnapAt: 0, joinTimer: 0, hostRetries: 0,
+  sound: true, audioCtx: null, raf: 0, lastTs: 0, snapTimer: 0
+};
+
+function setStatus(text, kind){
+  if (!ui) return;
+  ui.status.textContent = text;
+  ui.status.className = "status" + (kind ? " " + kind : "");
+}
+function beep(freq, dur, type, vol){
+  if (!app.sound || typeof window === "undefined") return;
+  try {
+    app.audioCtx = app.audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = app.audioCtx.currentTime;
+    const o = app.audioCtx.createOscillator(), g = app.audioCtx.createGain();
+    o.type = type || "sine"; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(vol || 0.06, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (dur || 0.12));
+    o.connect(g); g.connect(app.audioCtx.destination);
+    o.start(t); o.stop(t + (dur || 0.12));
+  } catch (e) { /* suara opsional */ }
+}
+function namesFromInputs(){
+  return [cleanName(ui.myName.value, "Bos"), cleanName(ui.friendName.value, "Teman")];
+}
+function setActiveMenu(id){
+  for (const b of [ui.btnSolo, ui.btnLocal, ui.btnAddFriend, ui.btnRoom])
+    b.classList.toggle("active", b.id === id);
+}
+function togglePanel(panel, force){
+  const open = typeof force === "boolean" ? force : !panel.classList.contains("open");
+  panel.classList.toggle("open", open);
+  return open;
+}
+function updateHud(state){
+  if (!ui) return;
+  const [a, b] = state.birds;
+  const itemText = bird => "Equip: " + (bird.item ? ITEMS[bird.item].emoji + " " + ITEMS[bird.item].label : "—") +
+    (bird.shield > 0 ? "  🛡️" : "") + (bird.freeze > 0 ? "  ❄️beku" : bird.stun > 0 ? "  ⭐pusing" : "");
+  ui.hudName1.textContent = a.name; ui.hudScore1.textContent = a.score; ui.hudItem1.textContent = itemText(a);
+  ui.hudName2.textContent = state.mode === "solo" ? "—" : b.name;
+  ui.hudScore2.textContent = state.mode === "solo" ? "—" : b.score;
+  ui.hudItem2.textContent = state.mode === "solo" ? "Mode sendiri" : itemText(b);
+  ui.btnRematch.style.display = state.phase === "over" ? "" : "none";
+}
+function currentRenderState(now){
+  if (app.mode !== "online-guest") return app.state;
+  const buf = app.snapBuffer;
+  if (!buf.length) return app.state;
+  const target = now - 90; // render sedikit di belakang biar interpolasi mulus
+  let a = buf[0], b = buf[buf.length - 1];
+  for (let i = 0; i < buf.length - 1; i++){
+    if (buf[i].at <= target && buf[i + 1].at >= target){ a = buf[i]; b = buf[i + 1]; break; }
+  }
+  if (a === b) return b.snap;
+  const t = clamp((target - a.at) / Math.max(1, b.at - a.at), 0, 1);
+  return interpolateSnapshots(a.snap, b.snap, t);
+}
+function startLocal(mode){
+  leaveOnline(true);
+  app.mode = mode;
+  app.state = createState(mode, namesFromInputs());
+  setActiveMenu(mode === "solo" ? "btnSolo" : "btnLocal");
+  setStatus(mode === "solo"
+    ? "Mode sendiri: Spasi/klik/ketuk buat mengepak, S buat equip. Ambil equip melayang ya!"
+    : "Mode berdua 1 layar: " + app.state.birds[0].name + " pakai W/S, " +
+      app.state.birds[1].name + " pakai ↑/↓. Senggol lawannya sampai jatuh!", "ok");
+  updateHud(app.state);
+}
+function localFlap(idx){
+  if (app.mode === "online-guest"){
+    if (app.conn && app.conn.open) app.conn.send({ t: "flap" });
+    beep(620, 0.08, "sine", 0.04);
+    return;
+  }
+  if (app.mode === "online-host" && idx !== 0) return;
+  if (applyFlap(app.state, idx)) beep(idx === 0 ? 620 : 740, 0.08, "sine", 0.045);
+}
+function localItem(idx){
+  if (app.mode === "online-guest"){
+    if (app.conn && app.conn.open) app.conn.send({ t: "item" });
+    return;
+  }
+  if (app.mode === "online-host" && idx !== 0) return;
+  if (useItem(app.state, idx)) beep(980, 0.14, "triangle", 0.07);
+}
+function requestRematch(){
+  if (app.mode === "online-guest"){
+    if (app.conn && app.conn.open){
+      app.conn.send({ t: "rematch" });
+      setStatus("Minta main lagi ke tuan rumah…");
+    }
+    return;
+  }
+  if (app.state.phase !== "over" && app.mode !== "online-host") return;
+  resetRound(app.state);
+  if (app.mode === "online-host"){
+    app.state.phase = app.conn && app.conn.open ? "countdown" : "ready";
+    app.state.countdown = 3;
+    sendSnapshot(true);
+  }
+  setStatus("Ronde baru dimulai. Semangat!", "ok");
+}
+
+/* ----- PeerJS: host otoritatif, tamu kirim input ----- */
+function peerAvailable(){
+  return typeof window !== "undefined" && typeof window.Peer === "function";
+}
+function cleanupPeer(){
+  clearTimeout(app.joinTimer);
+  try { if (app.conn) app.conn.close(); } catch (e) {}
+  try { if (app.peer) app.peer.destroy(); } catch (e) {}
+  app.conn = null; app.peer = null;
+}
+function leaveOnline(silent){
+  const wasOnline = app.mode === "online-host" || app.mode === "online-guest";
+  cleanupPeer();
+  app.roomCode = ""; app.isHost = false; app.snapBuffer = [];
+  if (ui){
+    ui.codeDisplay.style.display = "none";
+    ui.btnLeaveRoom.style.display = "none";
+    ui.btnCreateRoom.disabled = false;
+    ui.btnJoinRoom.disabled = false;
+  }
+  if (wasOnline && !silent){
+    app.mode = "solo";
+    app.state = createState("solo", namesFromInputs());
+    setStatus("Kamu keluar dari room. Pilih menu buat main lagi.");
+  }
+}
+function sendSnapshot(force){
+  if (app.mode !== "online-host" || !app.conn || !app.conn.open) return;
+  app.conn.send({ t: "state", snap: makeSnapshot(app.state) });
+}
+function wireHostConn(conn){
+  app.conn = conn;
+  conn.on("open", () => {
+    setStatus("Teman sedang masuk room " + app.roomCode + "…");
+  });
+  conn.on("data", msg => {
+    if (!msg || typeof msg !== "object") return;
+    if (msg.t === "hello"){
+      app.state.birds[1].name = cleanName(msg.name, "Teman");
+      app.state.birds[0].name = cleanName(ui.myName.value, "Bos");
+      conn.send({ t: "welcome", code: app.roomCode, hostName: app.state.birds[0].name });
+      resetRound(app.state);
+      app.state.phase = "countdown"; app.state.countdown = 3;
+      setStatus("🎉 " + app.state.birds[1].name + " masuk room " + app.roomCode +
+        "! Kamu kuning (Spasi/W), dia pink. Siap-siap…", "ok");
+      beep(880, 0.18, "triangle", 0.08);
+      sendSnapshot(true);
+    }
+    else if (msg.t === "flap"){ if (applyFlap(app.state, 1)) beep(740, 0.07, "sine", 0.03); }
+    else if (msg.t === "item"){ if (useItem(app.state, 1)) beep(980, 0.12, "triangle", 0.05); }
+    else if (msg.t === "rematch"){
+      if (app.state.phase === "over"){
+        resetRound(app.state);
+        app.state.phase = "countdown"; app.state.countdown = 3;
+        setStatus("Ronde baru! Siap-siap…", "ok");
+        sendSnapshot(true);
+      }
+    }
+  });
+  conn.on("close", () => {
+    if (app.mode !== "online-host") return;
+    app.conn = null;
+    app.state.phase = "ready";
+    setStatus("Teman keluar dari room " + app.roomCode +
+      ". Kode room masih aktif, teman bisa masuk lagi pakai kode yang sama.", "err");
+  });
+  conn.on("error", () => {
+    setStatus("Koneksi ke teman bermasalah. Coba minta teman masuk lagi pakai kode " + app.roomCode + ".", "err");
+  });
+}
+function createRoom(){
+  if (!peerAvailable()){
+    setStatus("Mode online tidak bisa dimuat (koneksi ke server room gagal). Mode sendiri & berdua 1 layar tetap bisa dimainkan.", "err");
+    return;
+  }
+  leaveOnline(true);
+  app.mode = "online-host"; app.isHost = true; app.hostRetries = 0;
+  app.state = createState("online", namesFromInputs());
+  setActiveMenu("btnRoom");
+  togglePanel(ui.panelRoom, true);
+  ui.btnLeaveRoom.style.display = "";
+  tryCreateHostPeer();
+}
+function tryCreateHostPeer(){
+  const code = generateRoomCode();
+  app.roomCode = code;
+  setStatus("Membuat room…");
+  ui.btnCreateRoom.disabled = true;
+  const peer = new window.Peer(peerIdForCode(code), { debug: 0 });
+  app.peer = peer;
+  peer.on("open", () => {
+    ui.roomCodeText.textContent = code;
+    ui.codeDisplay.style.display = "block";
+    ui.btnCreateRoom.disabled = false;
+    setStatus("✅ Room jadi! Kode room kamu " + code +
+      ". Kirim kode ini ke teman, lalu tunggu dia masuk. Kamu burung kuning.", "ok");
+    beep(784, 0.15, "triangle", 0.07);
+  });
+  peer.on("connection", conn => {
+    if (app.conn && app.conn.open){
+      conn.on("open", () => {
+        try { conn.send({ t: "full" }); } catch (e) {}
+        setTimeout(() => { try { conn.close(); } catch (e) {} }, 300);
+      });
+      return;
+    }
+    wireHostConn(conn);
+  });
+  peer.on("error", err => {
+    const type = err && err.type;
+    if (type === "unavailable-id" && app.hostRetries < 6){
+      // kode bentrok dengan room orang lain: ganti kode otomatis
+      app.hostRetries += 1;
+      try { peer.destroy(); } catch (e) {}
+      setStatus("Kode room bentrok, membuat kode baru…");
+      setTimeout(tryCreateHostPeer, 250);
+      return;
+    }
+    ui.btnCreateRoom.disabled = false;
+    if (type === "network" || type === "server-error" || type === "socket-error" || type === "socket-closed")
+      setStatus("Gagal terhubung ke server room. Cek internetmu lalu klik Buat Room lagi. Mode lokal tetap bisa main.", "err");
+    else if (type === "browser-incompatible")
+      setStatus("Browser ini tidak mendukung main online. Coba Chrome/Edge/Safari terbaru, atau main mode lokal.", "err");
+    else
+      setStatus("Room gagal dibuat (" + (type || "error") + "). Coba klik Buat Room lagi.", "err");
+  });
+  peer.on("disconnected", () => {
+    setStatus("Koneksi room terputus. Mencoba menyambung lagi…", "err");
+    try { peer.reconnect(); } catch (e) {}
+  });
+}
+function joinRoom(){
+  const code = normalizeCode(ui.joinCode.value);
+  if (code.length !== 5){
+    setStatus("Kode room harus 5 karakter, contoh ABC12. Minta kodenya dari temanmu ya.", "err");
+    ui.joinCode.focus();
+    return;
+  }
+  if (!peerAvailable()){
+    setStatus("Mode online tidak bisa dimuat (koneksi ke server room gagal). Mode sendiri & berdua 1 layar tetap bisa dimainkan.", "err");
+    return;
+  }
+  leaveOnline(true);
+  app.mode = "online-guest"; app.isHost = false; app.roomCode = code; app.snapBuffer = [];
+  app.state = createState("online", [cleanName(ui.friendName.value, "Teman"), cleanName(ui.myName.value, "Bos")]);
+  setActiveMenu("btnRoom");
+  togglePanel(ui.panelRoom, true);
+  ui.btnLeaveRoom.style.display = "";
+  ui.btnJoinRoom.disabled = true;
+  setStatus("Masuk ke room " + code + "…");
+  const peer = new window.Peer(undefined, { debug: 0 });
+  app.peer = peer;
+  let settled = false;
+  app.joinTimer = setTimeout(() => {
+    if (!settled){
+      setStatus("Room " + code + " tidak ketemu / tuan rumah tidak merespons. Cek lagi kodenya, pastikan temanmu sudah buat room dan halamannya masih terbuka.", "err");
+      ui.btnJoinRoom.disabled = false;
+    }
+  }, 14000);
+  peer.on("open", () => {
+    const conn = peer.connect(peerIdForCode(code), { reliable: true, serialization: "json" });
+    app.conn = conn;
+    conn.on("open", () => {
+      conn.send({ t: "hello", name: cleanName(ui.myName.value, "Bos") });
+    });
+    conn.on("data", msg => {
+      if (!msg || typeof msg !== "object") return;
+      if (msg.t === "welcome"){
+        settled = true; clearTimeout(app.joinTimer);
+        ui.btnJoinRoom.disabled = false;
+        setStatus("🎉 Berhasil masuk room " + code + " punya " + cleanName(msg.hostName, "temanmu") +
+          "! Kamu burung pink. Spasi/ketuk buat mengepak, S buat equip.", "ok");
+        beep(880, 0.18, "triangle", 0.08);
+      } else if (msg.t === "full"){
+        settled = true; clearTimeout(app.joinTimer);
+        ui.btnJoinRoom.disabled = false;
+        setStatus("Room " + code + " sudah penuh (sudah ada 2 pemain). Minta teman buat room baru ya.", "err");
+      } else if (msg.t === "state" && msg.snap){
+        app.snapBuffer.push({ at: performance.now(), snap: msg.snap });
+        if (app.snapBuffer.length > 24) app.snapBuffer.shift();
+        if (!settled){ settled = true; clearTimeout(app.joinTimer); ui.btnJoinRoom.disabled = false; }
+        if (msg.snap.phase === "over")
+          setStatus(msg.snap.message + " Klik Main Lagi buat ronde berikutnya.", "ok");
+      }
+    });
+    conn.on("close", () => {
+      if (app.mode !== "online-guest") return;
+      setStatus("Koneksi ke tuan rumah terputus. Minta kode room baru atau masuk lagi pakai kode " + code + ".", "err");
+      ui.btnJoinRoom.disabled = false;
+    });
+    conn.on("error", () => {
+      setStatus("Koneksi ke room bermasalah. Coba masuk lagi ya.", "err");
+      ui.btnJoinRoom.disabled = false;
+    });
+  });
+  peer.on("error", err => {
+    const type = err && err.type;
+    clearTimeout(app.joinTimer);
+    ui.btnJoinRoom.disabled = false;
+    if (type === "peer-unavailable")
+      setStatus("Room " + code + " tidak ditemukan. Cek kodenya — pastikan temanmu sudah klik Buat Room dan kodenya sama persis.", "err");
+    else if (type === "network" || type === "server-error" || type === "socket-error" || type === "socket-closed")
+      setStatus("Gagal terhubung ke server room. Cek internetmu lalu coba masuk lagi.", "err");
+    else if (type === "browser-incompatible")
+      setStatus("Browser ini tidak mendukung main online. Coba Chrome/Edge/Safari terbaru.", "err");
+    else
+      setStatus("Gagal masuk room (" + (type || "error") + "). Coba lagi ya.", "err");
+  });
+  peer.on("disconnected", () => {
+    setStatus("Koneksi room terputus. Mencoba menyambung lagi…", "err");
+    try { peer.reconnect(); } catch (e) {}
+  });
+}
+
+function initUi(){
+  const $ = id => document.getElementById(id);
+  ui = {
+    canvas: $("game"), ctx: $("game").getContext("2d"), stage: $("stage"),
+    status: $("statusBar"),
+    btnSolo: $("btnSolo"), btnLocal: $("btnLocal"), btnAddFriend: $("btnAddFriend"), btnRoom: $("btnRoom"),
+    panelAdd: $("panelAdd"), panelRoom: $("panelRoom"),
+    myName: $("myName"), friendName: $("friendName"),
+    btnAddCreate: $("btnAddCreate"), btnAddJoin: $("btnAddJoin"),
+    btnCreateRoom: $("btnCreateRoom"), btnJoinRoom: $("btnJoinRoom"), btnLeaveRoom: $("btnLeaveRoom"),
+    codeDisplay: $("codeDisplay"), roomCodeText: $("roomCodeText"), btnCopyCode: $("btnCopyCode"),
+    joinCode: $("joinCode"),
+    hudName1: $("hudName1"), hudName2: $("hudName2"),
+    hudScore1: $("hudScore1"), hudScore2: $("hudScore2"),
+    hudItem1: $("hudItem1"), hudItem2: $("hudItem2"),
+    btnRematch: $("btnRematch"), btnSound: $("btnSound")
+  };
+  if ("ontouchstart" in window) document.body.classList.add("touch-ui");
+
+  ui.btnSolo.addEventListener("click", () => startLocal("solo"));
+  ui.btnLocal.addEventListener("click", () => startLocal("local"));
+  ui.btnAddFriend.addEventListener("click", () => {
+    setActiveMenu("btnAddFriend");
+    const open = togglePanel(ui.panelAdd);
+    if (open) ui.myName.focus();
+    setStatus("👥 Add Teman: tulis nama kalian, lalu buat room atau masuk room teman pakai kode.");
+  });
+  ui.btnRoom.addEventListener("click", () => {
+    setActiveMenu("btnRoom");
+    const open = togglePanel(ui.panelRoom);
+    setStatus(open
+      ? "🚪 Room: klik Buat Room biar kode room keluar, atau masuk pakai kode dari teman."
+      : "Panel Room ditutup. Klik Room lagi buat membukanya.");
+  });
+  ui.btnAddCreate.addEventListener("click", () => { togglePanel(ui.panelRoom, true); createRoom(); });
+  ui.btnAddJoin.addEventListener("click", () => {
+    togglePanel(ui.panelRoom, true);
+    setStatus("Ketik kode room dari temanmu, lalu klik Masuk Room.");
+    ui.joinCode.focus();
+  });
+  ui.btnCreateRoom.addEventListener("click", createRoom);
+  ui.btnJoinRoom.addEventListener("click", joinRoom);
+  ui.btnLeaveRoom.addEventListener("click", () => { leaveOnline(false); setActiveMenu("btnSolo"); });
+  ui.btnCopyCode.addEventListener("click", async () => {
+    const code = ui.roomCodeText.textContent.trim();
+    try {
+      await navigator.clipboard.writeText(code);
+      setStatus("📋 Kode room " + code + " tersalin. Kirim ke temanmu ya!", "ok");
+    } catch (e) {
+      setStatus("Kode room kamu " + code + " — salin manual lalu kirim ke temanmu.");
+    }
+  });
+  ui.joinCode.addEventListener("input", () => { ui.joinCode.value = normalizeCode(ui.joinCode.value); });
+  ui.joinCode.addEventListener("keydown", e => { if (e.key === "Enter") joinRoom(); });
+  ui.btnRematch.addEventListener("click", requestRematch);
+  ui.btnSound.addEventListener("click", () => {
+    app.sound = !app.sound;
+    ui.btnSound.textContent = app.sound ? "🔊 Suara" : "🔇 Mati";
+  });
+  const syncNames = () => {
+    if (app.mode === "solo" || app.mode === "local"){
+      const [n1, n2] = namesFromInputs();
+      app.state.birds[0].name = n1; app.state.birds[1].name = n2;
+    }
+  };
+  ui.myName.addEventListener("input", syncNames);
+  ui.friendName.addEventListener("input", syncNames);
+
+  window.addEventListener("keydown", e => {
+    const tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    const k = e.key;
+    if (k === " " || k === "ArrowUp" || k === "ArrowDown") e.preventDefault();
+    if (e.repeat) return;
+    if (app.mode === "local"){
+      if (k === "w" || k === "W") localFlap(0);
+      else if (k === "s" || k === "S") localItem(0);
+      else if (k === "ArrowUp") localFlap(1);
+      else if (k === "ArrowDown") localItem(1);
+    } else {
+      if (k === " " || k === "w" || k === "W" || k === "ArrowUp") localFlap(0);
+      else if (k === "s" || k === "S" || k === "e" || k === "E" || k === "ArrowDown") localItem(0);
+    }
+    if (k === "r" || k === "R") requestRematch();
+    if ((k === "p" || k === "P") && (app.mode === "solo" || app.mode === "local")){
+      app.state.paused = !app.state.paused;
+      setStatus(app.state.paused ? "⏸ Jeda. Tekan P lagi buat lanjut." : "Lanjut main!");
+    }
+  });
+
+  const press = (id, fn) => {
+    const el = $(id);
+    el.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); fn(); });
+  };
+  press("touchFlap1", () => localFlap(0));
+  press("touchItem1", () => localItem(0));
+  press("touchFlap2", () => { if (app.mode === "local") localFlap(1); else localFlap(0); });
+  press("touchItem2", () => { if (app.mode === "local") localItem(1); else localItem(0); });
+
+  ui.canvas.addEventListener("pointerdown", e => {
+    const rect = ui.canvas.getBoundingClientRect();
+    const xRatio = (e.clientX - rect.left) / rect.width;
+    if (app.mode === "local") localFlap(xRatio < 0.5 ? 0 : 1);
+    else localFlap(0);
+  });
+
+  // kode room dari link ?room=ABC12 langsung diisi + panel dibuka
+  try {
+    const q = new URLSearchParams(window.location.search).get("room");
+    if (q){
+      ui.joinCode.value = normalizeCode(q);
+      togglePanel(ui.panelRoom, true);
+      setActiveMenu("btnRoom");
+      setStatus("Ada kode room " + ui.joinCode.value + " dari link. Klik Masuk Room buat gabung!");
+    }
+  } catch (e) { /* abaikan */ }
+
+  updateHud(app.state);
+  app.lastTs = performance.now();
+  const loop = ts => {
+    const dt = clamp((ts - app.lastTs) / 1000, 0, 0.033);
+    app.lastTs = ts;
+    if (app.mode !== "online-guest") stepGame(app.state, dt);
+    if (app.mode === "online-host"){
+      app.snapTimer -= dt;
+      if (app.snapTimer <= 0){ app.snapTimer = 1 / 30; sendSnapshot(); }
+    }
+    const view = currentRenderState(ts);
+    render(ui.ctx, view);
+    updateHud(view);
+    app.raf = requestAnimationFrame(loop);
+  };
+  app.raf = requestAnimationFrame(loop);
+}
+
+if (IS_BROWSER){
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initUi);
+  else initUi();
+}
+
+/* Hook buat pengujian otomatis (tidak mengubah gameplay) */
+const FlappyBosTest = { createState, resetRound, stepGame, applyFlap, useItem,
+  makeSnapshot, interpolateSnapshots, generateRoomCode, normalizeCode, peerIdForCode, ITEMS };
+if (typeof window !== "undefined") window.FlappyBosTest = FlappyBosTest;
+if (typeof module !== "undefined" && module.exports) module.exports = FlappyBosTest;
+</script>
+</body>
+</html>

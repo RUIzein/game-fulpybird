@@ -1,0 +1,111 @@
+# 🐤 Flappy Bos — game-fulpybird
+
+Game burung ala Flappy Bird buat main bareng teman: bisa **senggol-senggolan**,
+rebut **equip** di tengah arena, dan main **online pakai kode room** dari
+halaman depan game.
+
+Satu file saja: `index.html` (PeerJS dimuat dari CDN). Tidak ada server
+sendiri, tidak ada kredensial, cocok di-deploy ke **GitHub Pages**.
+
+## Cara main
+
+Di halaman depan ada menu besar:
+
+- **🐤 Main Sendiri** — 1 pemain.
+- **👯 Main Berdua** — 2 pemain di 1 layar.
+- **👥 Add Teman** — tulis nama kamu & nama teman, lalu buat/masuk room.
+- **🚪 Room** — klik buat membuka panel room: **Buat Room** langsung
+  memunculkan **kode room besar + tombol Salin Kode**, atau **Masuk Room**
+  pakai kode dari teman.
+
+### Kontrol
+
+| Mode | Mengepak | Pakai equip |
+| --- | --- | --- |
+| Sendiri | `Spasi` / `W` / klik / ketuk | `S` atau `E` |
+| Berdua 1 layar — Pemain 1 (kuning) | `W` / ketuk sisi kiri | `S` |
+| Berdua 1 layar — Pemain 2 (pink) | `↑` / ketuk sisi kanan | `↓` |
+| Online (host & tamu) | `Spasi` / `W` / klik / ketuk | `S` atau `E` |
+
+`P` = jeda (mode lokal), `R` = main lagi setelah ronde selesai.
+Di HP ada tombol sentuh di bawah arena.
+
+### Senggol-senggolan
+
+Dua burung punya badan fisik: kalau bertabrakan mereka saling mental
+(knockback), yang kena senggol keras jadi pusing sebentar. Dorong lawan ke
+pipa atau ke tanah — burung terakhir yang bertahan menang ronde. Skor pipa
+dan jumlah menang ronde tercatat di layar.
+
+### Equip (diambil di dalam game)
+
+Equip muncul melayang di arena; terbang menembusnya buat mengambil.
+Maksimal pegang **1 equip**, sekali pakai langsung habis, dan equip yang
+dipegang tampil di HUD + di atas burung.
+
+- 🪢 **Tali** — menarik lawan ke arahmu.
+- ❄️ **Bola Salju** — dilempar; kena lawan = terdorong + beku sebentar.
+- 🛡️ **Perisai** — menahan 1x tabrakan fatal / serangan lawan.
+- 🧲 **Magnet** — menarik equip melayang ke arahmu selama beberapa detik.
+- 🍄 **Raksasa** — badan membesar, senggolan jauh lebih kuat.
+- ⚡ **Petir** — menyambar lawan sampai pusing dan jatuh.
+
+## Main online pakai kode room
+
+1. Pemain pertama klik **Add Teman** (isi nama) atau **Room** →
+   **Buat Room Sekarang**. Kode room 5 karakter muncul besar-besar.
+2. Klik **Salin Kode**, kirim kodenya ke teman (chat apa saja).
+3. Teman membuka halaman game yang sama, klik **Room**, ketik kodenya di
+   **Masuk Room Teman**, lalu klik **Masuk Room**.
+4. Begitu teman masuk, hitung mundur 3-2-1 jalan dan ronde dimulai.
+   Host = burung kuning, tamu = burung pink. Nama masing-masing tampil di
+   HUD dan di atas burung.
+5. Ronde selesai? Klik **Main Lagi** buat rematch di room yang sama.
+   Kode room tetap aktif selama halaman host masih terbuka, jadi teman yang
+   terputus bisa masuk lagi pakai kode yang sama.
+6. Link bisa juga dibagikan dengan kode sekalian, contoh:
+   `https://<username>.github.io/game-fulpybird/?room=ABC12` — panel Room
+   langsung terbuka dan kodenya sudah terisi.
+
+### Cara kerja online-nya
+
+GitHub Pages hanya melayani file statis, jadi koneksi online memakai
+**PeerJS** dengan broker publiknya (WebRTC peer-to-peer, tanpa server
+sendiri dan tanpa biaya). Kode room diubah jadi ID peer host
+(`flappy-bos-room-<kode>`); kalau kode bentrok dengan room lain, game
+otomatis membuat kode baru. Modelnya **host-authoritative**: host
+mensimulasikan kedua burung, pipa, equip, dan senggolan; tamu hanya
+mengirim input mengepak/equip; host mengirim snapshot keadaan 30x/detik
+dan tamu menggambarnya dengan interpolasi biar mulus.
+
+Catatan jujur:
+
+- Online butuh internet dan broker publik PeerJS sedang hidup; kalau
+  broker/jaringan memblokir WebRTC (beberapa Wi-Fi kantor/sekolah),
+  koneksi bisa gagal — game menampilkan pesan error berbahasa Indonesia,
+  dan mode sendiri/berdua 1 layar tetap bisa dimainkan.
+- Kualitas online tergantung koneksi kedua pemain; host dengan koneksi
+  stabil memberi pengalaman paling mulus.
+
+## Deploy ke GitHub Pages
+
+1. Buat repository GitHub bernama **`game-fulpybird`** (publik).
+2. Upload `index.html` dan `README.md` ini ke root repository
+   (branch `main`).
+3. Di repository: **Settings → Pages → Build and deployment →
+   Source: Deploy from a branch**, pilih branch `main`, folder `/ (root)`,
+   lalu **Save**.
+4. Tunggu sebentar, game live di
+   `https://<username>.github.io/game-fulpybird/`.
+5. Bagikan link itu ke teman; buat room, kirim kode room-nya, main bareng.
+
+Jalan juga dibuka langsung dari file (`index.html` di browser) buat mode
+lokal; mode online tetap butuh internet buat broker PeerJS.
+
+## Struktur
+
+```
+game-fulpybird/
+├── index.html   # seluruh game (UI, simulasi, online PeerJS)
+└── README.md    # dokumen ini
+```
