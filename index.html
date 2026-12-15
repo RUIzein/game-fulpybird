@@ -124,6 +124,51 @@
   .touch button small{font-size:9px;font-weight:800;letter-spacing:.5px}
   .touch button.item{width:52px;height:52px;font-size:20px;background:rgba(155,107,255,.75);align-self:flex-end}
   body.touch-ui .touch{display:flex}
+  /* ===== Panel READY (lobby) ===== */
+  .ready-panel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    background:rgba(91,42,61,.38);padding:14px;z-index:5}
+  .ready-panel[hidden]{display:none}
+  .ready-card{background:rgba(255,255,255,.97);border:3px solid var(--line);border-radius:26px;
+    padding:20px 22px;max-width:640px;width:100%;text-align:center;box-shadow:0 18px 44px rgba(91,42,61,.35)}
+  .ready-card h2{margin:0 0 4px;font-size:clamp(24px,5vw,34px);color:var(--pink-deep)}
+  .ready-card p{margin:0 0 16px;color:var(--muted);font-weight:700;font-size:15px;line-height:1.45}
+  .ready-players{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .ready-player{background:#fff7fa;border:2px solid var(--line);border-radius:20px;padding:14px 12px}
+  .ready-player .ready-name{font-weight:900;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ready-player.p1 .ready-name{color:#b8860b} .ready-player.p2 .ready-name{color:var(--pink-deep)}
+  .ready-status{font-weight:800;font-size:15px;margin:6px 0 12px;color:var(--muted)}
+  .ready-status.is-ready{color:#14663f}
+  .ready-btn{width:100%;border:none;border-radius:16px;padding:16px 10px;cursor:pointer;font-family:inherit;
+    font-weight:900;font-size:clamp(18px,4vw,23px);letter-spacing:1px;color:#fff;
+    background:linear-gradient(160deg,#51d88a,#22b45e);box-shadow:0 6px 18px rgba(34,180,94,.4);
+    transition:transform .08s}
+  .ready-btn:hover{transform:translateY(-2px)} .ready-btn:active{transform:scale(.97)}
+  .ready-btn.cancel{background:linear-gradient(160deg,#ffb3cd,#ff8fb5);box-shadow:0 6px 18px rgba(244,93,146,.35)}
+  .ready-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+  /* ===== Overlay hitung mundur 3-2-1 ===== */
+  .countdown-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;pointer-events:none;z-index:6;background:rgba(255,240,246,.35)}
+  .countdown-overlay[hidden]{display:none}
+  .countdown-text{font-size:clamp(90px,20vw,150px);font-weight:900;line-height:1;color:var(--pink-deep);
+    text-shadow:0 4px 0 #fff,0 10px 34px rgba(244,93,146,.5)}
+  .countdown-sub{font-size:clamp(18px,4vw,26px);font-weight:900;color:var(--ink);
+    text-shadow:0 2px 0 #fff}
+  /* ===== Tombol SKILL / equip di dalam game ===== */
+  .skill-bar{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:space-between;
+    gap:12px;padding:0 14px;pointer-events:none;z-index:4}
+  body.touch-ui .skill-bar{bottom:88px}
+  .skill-btn{pointer-events:auto;border:3px solid rgba(255,255,255,.95);border-radius:18px;
+    padding:14px 18px;cursor:pointer;font-family:inherit;font-weight:900;
+    font-size:clamp(15px,3.4vw,20px);color:#fff;min-width:min(230px,44%);max-width:48%;
+    background:linear-gradient(160deg,#c39bff,#9b6bff);box-shadow:0 8px 22px rgba(155,107,255,.45);
+    transition:transform .08s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .skill-btn:active{transform:scale(.96)}
+  .skill-btn.has-skill{animation:skillPulse .8s ease-in-out infinite alternate;
+    background:linear-gradient(160deg,#ff8fb5,#f45d92)}
+  @keyframes skillPulse{from{box-shadow:0 8px 22px rgba(244,93,146,.45);transform:scale(1)}
+    to{box-shadow:0 8px 36px rgba(244,93,146,.95);transform:scale(1.045)}}
+  .skill-btn.empty{background:rgba(120,105,115,.55);box-shadow:none;cursor:default}
+  .skill-btn:disabled{opacity:.75;cursor:default}
   .help{
     margin-top:12px;background:#fff;border:2px solid var(--line);border-radius:20px;padding:14px 18px;
     font-size:14px;line-height:1.65;color:var(--ink);
@@ -218,13 +263,37 @@
 
   <div class="stage" id="stage">
     <canvas id="game" width="960" height="540" aria-label="Arena game Flappy Bos"></canvas>
+    <div class="ready-panel" id="readyPanel" hidden>
+      <div class="ready-card">
+        <h2 id="readyTitle">Lobby</h2>
+        <p id="readySub">Dua-duanya tekan tombol READY, habis itu hitung mundur 3 detik dan game mulai!</p>
+        <div class="ready-players">
+          <div class="ready-player p1">
+            <div class="ready-name" id="readyName1">Bos</div>
+            <div class="ready-status" id="readyStatus1">⏳ Belum Ready</div>
+            <button class="ready-btn" id="readyBtn1" type="button">✅ READY</button>
+          </div>
+          <div class="ready-player p2">
+            <div class="ready-name" id="readyName2">Teman</div>
+            <div class="ready-status" id="readyStatus2">⏳ Belum Ready</div>
+            <button class="ready-btn" id="readyBtn2" type="button">✅ READY</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="countdown-overlay" id="countdownOverlay" hidden>
+      <div class="countdown-text" id="countdownText">3</div>
+      <div class="countdown-sub" id="countdownSub">Siap-siap…</div>
+    </div>
+    <div class="skill-bar" id="skillBar">
+      <button class="skill-btn empty" id="skillBtn1" type="button">🎁 Belum ada equip</button>
+      <button class="skill-btn empty" id="skillBtn2" type="button">🎁 Belum ada equip</button>
+    </div>
     <div class="touch" id="touchUi">
       <div class="side">
         <button type="button" id="touchFlap1">⬆<small>P1</small></button>
-        <button type="button" class="item" id="touchItem1">🎁<small>EQUIP</small></button>
       </div>
       <div class="side">
-        <button type="button" class="item" id="touchItem2">🎁<small>EQUIP</small></button>
         <button type="button" id="touchFlap2">⬆<small>P2</small></button>
       </div>
     </div>
@@ -244,6 +313,8 @@
         🧲 <b>Magnet</b> menarik equip ke arahmu,
         🍄 <b>Raksasa</b> badan membesar dan senggolan makin kuat,
         ⚡ <b>Petir</b> menyambar lawan sampai jatuh.</li>
+      <li><b>READY + hitung mundur:</b> main berdua/online, dua-duanya harus tekan tombol <b>✅ READY</b> dulu. Setelah dua-duanya ready, ada hitung mundur <b>3-2-1</b> baru game mulai. Main lagi (rematch) juga lewat READY lagi.</li>
+      <li><b>Tombol Skill:</b> begitu dapat equip, tombol besar di bawah arena menyala (contoh: <b>🪢 Tali — Pakai Skill</b>). Klik/ketuk tombol itu buat mengaktifkan equip-nya, tidak perlu keyboard. Kalau belum punya equip tombolnya abu-abu "Belum ada equip".</li>
       <li><kbd>P</kbd> jeda (mode lokal), <kbd>R</kbd> main lagi setelah ronde selesai.</li>
     </ul>
   </section>
@@ -302,7 +373,8 @@ function createState(mode, names, wins){
   return {
     mode,                       // 'solo' | 'local' | 'online'
     phase: "ready",             // ready | countdown | playing | over
-    time: 0, countdown: 0, message: "", winner: -1,
+    time: 0, countdown: 0, goTimer: 0, message: "", winner: -1,
+    ready: [false, false],      // status READY pemain 1 & 2 (mode 2 pemain)
     birds: [makeBird(0, names[0]), makeBird(1, names[1])],
     pipes: [], items: [], projectiles: [], particles: [], effects: [], floats: [],
     pipeTimer: 0.9, itemTimer: 2.6, speed: 215, gap: 158,
@@ -334,12 +406,33 @@ function burst(state, x, y, color, n){
   }
 }
 
+function startCountdown(state){
+  state.phase = "countdown";
+  state.countdown = 3;
+  state.goTimer = 0;
+  state.message = "Siap-siap…";
+  return state;
+}
+function setReady(state, idx, value){
+  // Tombol READY: game hanya mulai kalau DUA pemain sudah ready,
+  // lalu hitung mundur 3 detik. Mengembalikan true kalau status berubah.
+  if (state.mode === "solo" || state.phase !== "ready") return false;
+  if (idx !== 0 && idx !== 1) return false;
+  const next = typeof value === "boolean" ? value : !state.ready[idx];
+  if (state.ready[idx] === next) return false;
+  state.ready[idx] = next;
+  if (state.ready[0] && state.ready[1]) startCountdown(state);
+  return true;
+}
 function applyFlap(state, idx){
   const b = state.birds[idx];
   if (!b || !b.alive || state.paused) return false;
-  if (state.phase === "ready" && state.mode !== "online"){
-    state.phase = "playing";
+  if (state.phase === "ready" && state.mode === "solo"){
+    startCountdown(state);   // sendiri: langsung hitung mundur 3 detik
+    return false;
   }
+  // mode 2 pemain: mengepak tidak memulai game, harus tekan READY dulu;
+  // selama hitung mundur input mengepak diabaikan.
   if (state.phase !== "playing") return false;
   if (b.stun > 0 || b.freeze > 0) return false;
   b.vy = FLAP_VY;
@@ -431,10 +524,20 @@ function stepGame(state, dt){
 
   if (state.paused) return;
   if (state.phase === "countdown"){
+    // burung melayang santai, pipa belum jalan, tidak ada yang bisa mati
+    for (const b of activeBirds(state)){
+      if (b.alive) b.y += Math.sin(state.time * 3 + b.idx * 1.7) * 14 * dt;
+    }
     state.countdown -= dt;
-    if (state.countdown <= 0){ state.phase = "playing"; state.message = ""; }
+    if (state.countdown <= 0){
+      state.countdown = 0;
+      state.phase = "playing";
+      state.goTimer = 0.8;
+      state.message = "MULAI!";
+    }
     return;
   }
+  if (state.phase === "playing" && state.goTimer > 0) state.goTimer -= dt;
   if (state.phase !== "playing"){
     for (const b of activeBirds(state)){
       if (b.alive) b.y += Math.sin(state.time * 3 + b.idx * 1.7) * 14 * dt;
@@ -586,7 +689,9 @@ function stepGame(state, dt){
 function makeSnapshot(state){
   return {
     mode: state.mode, phase: state.phase, time: state.time,
-    countdown: state.countdown, message: state.message, winner: state.winner,
+    countdown: state.countdown, goTimer: state.goTimer || 0,
+    ready: (state.ready || [false, false]).slice(),
+    message: state.message, winner: state.winner,
     wins: state.wins.slice(), paused: state.paused,
     birds: state.birds.map(b => ({ idx: b.idx, name: b.name, homeX: b.homeX, x: b.x, y: b.y,
       vx: b.vx, vy: b.vy, r: b.r, baseR: b.baseR, rot: b.rot, alive: b.alive, score: b.score,
@@ -859,19 +964,13 @@ function render(ctx, state){
   // overlay fase
   ctx.save(); ctx.textAlign = "center";
   if (state.phase === "countdown"){
-    ctx.fillStyle = "rgba(255,240,246,.45)"; ctx.fillRect(0, 0, W, H);
-    ctx.font = "900 110px 'Segoe UI',system-ui,sans-serif";
-    ctx.fillStyle = "#f45d92";
-    ctx.fillText(String(Math.max(1, Math.ceil(state.countdown))), W / 2, H / 2 + 36);
-    ctx.font = "800 24px 'Segoe UI',system-ui,sans-serif"; ctx.fillStyle = "#5b2a3d";
-    ctx.fillText("Siap-siap…", W / 2, H / 2 + 86);
-  } else if (state.phase === "ready"){
+    // angka besar 3-2-1 digambar overlay DOM di atas canvas
+    ctx.fillStyle = "rgba(255,240,246,.3)"; ctx.fillRect(0, 0, W, H);
+  } else if (state.phase === "ready" && state.mode === "solo"){
     ctx.font = "900 34px 'Segoe UI',system-ui,sans-serif"; ctx.fillStyle = "#f45d92";
-    ctx.fillText(state.mode === "online" ? "Menunggu teman masuk room…" : "Siap terbang?", W / 2, 168);
+    ctx.fillText("Siap terbang?", W / 2, 168);
     ctx.font = "700 19px 'Segoe UI',system-ui,sans-serif"; ctx.fillStyle = "#5b2a3d";
-    ctx.fillText(state.mode === "solo" ? "Tekan Spasi / klik / ketuk buat mulai"
-      : state.mode === "local" ? "P1 tekan W, P2 tekan ↑ buat mulai — senggol lawannya!"
-      : "Kode room ada di panel Room di atas", W / 2, 200);
+    ctx.fillText("Tekan Spasi / klik / ketuk, lalu hitung mundur 3-2-1", W / 2, 200);
   } else if (state.phase === "over"){
     ctx.fillStyle = "rgba(91,42,61,.34)"; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = "rgba(255,255,255,.96)";
@@ -901,6 +1000,7 @@ let app = {
   state: createState("solo", ["Bos", "Teman"]),
   peer: null, conn: null, roomCode: "", isHost: false,
   snapBuffer: [], lastSnapAt: 0, joinTimer: 0, hostRetries: 0,
+  guestJoined: false, lastCountShown: -1,
   sound: true, audioCtx: null, raf: 0, lastTs: 0, snapTimer: 0
 };
 
@@ -945,6 +1045,141 @@ function updateHud(state){
   ui.hudItem2.textContent = state.mode === "solo" ? "Mode sendiri" : itemText(b);
   ui.btnRematch.style.display = state.phase === "over" ? "" : "none";
 }
+function setText(el, txt){ if (el && el.textContent !== txt) el.textContent = txt; }
+function updateReadyUi(view){
+  if (!ui || !ui.readyPanel) return;
+  let show = false, title = "", sub = "";
+  let btnEnabled = [false, false], btnShown = [true, true];
+  const names = [view.birds[0].name, view.birds[1].name];
+  const ready = view.ready || [false, false];
+  if (view.phase === "ready" && app.mode === "local"){
+    show = true;
+    title = "👯 Siap Main Berdua?";
+    sub = "Dua-duanya tekan tombol READY. Setelah dua-duanya ready, hitung mundur 3 detik lalu game mulai!";
+    btnEnabled = [true, true];
+  } else if (view.phase === "ready" && app.mode === "online-host"){
+    show = true;
+    if (app.conn && app.conn.open){
+      title = "🚪 Lobby Room " + app.roomCode;
+      sub = "Temanmu sudah masuk! Dua-duanya tekan tombol READY, habis itu hitung mundur 3-2-1 dan game mulai.";
+      btnEnabled = [true, false];
+    } else {
+      title = "⏳ Menunggu Teman Masuk…";
+      sub = "Kode room kamu " + (app.roomCode || "-----") +
+        ". Kirim kode itu ke temanmu. Begitu dia masuk, kalian berdua tekan READY buat mulai.";
+      btnEnabled = [false, false];
+    }
+  } else if (view.phase === "ready" && app.mode === "online-guest"){
+    show = true;
+    if (app.guestJoined){
+      title = "🚪 Lobby Room " + app.roomCode;
+      sub = "Kamu sudah masuk room! Dua-duanya tekan tombol READY, habis itu hitung mundur 3-2-1 dan game mulai.";
+      btnEnabled = [false, true];
+    } else {
+      title = "⏳ Menyambung ke Room…";
+      sub = "Tunggu sebentar, lagi masuk ke room " + app.roomCode + ".";
+      btnEnabled = [false, false];
+    }
+  }
+  ui.readyPanel.hidden = !show;
+  if (!show) return;
+  setText(ui.readyTitle, title);
+  setText(ui.readySub, sub);
+  for (let i = 0; i < 2; i++){
+    setText(ui["readyName" + (i + 1)], (i === 0 ? "🐤 " : "🌸 ") + names[i]);
+    const st = ui["readyStatus" + (i + 1)];
+    const waitingGuest = app.mode === "online-host" && i === 1 && !(app.conn && app.conn.open);
+    setText(st, ready[i] ? "✅ Ready!" : (waitingGuest ? "⏳ Menunggu masuk…" : "⏳ Belum Ready"));
+    st.classList.toggle("is-ready", !!ready[i]);
+    const btn = ui["readyBtn" + (i + 1)];
+    btn.style.display = btnShown[i] ? "" : "none";
+    btn.disabled = !btnEnabled[i];
+    btn.classList.toggle("cancel", !!ready[i] && btnEnabled[i]);
+    setText(btn, btnEnabled[i]
+      ? (ready[i] ? "↩️ Batal Ready" : "✅ READY")
+      : (ready[i] ? "✅ READY" : "⏳ Menunggu…"));
+  }
+}
+function updateCountdownUi(view){
+  if (!ui || !ui.countdownOverlay) return;
+  let text = "", sub = "";
+  if (view.phase === "countdown"){
+    text = String(Math.max(1, Math.ceil(view.countdown || 0)));
+    sub = "Siap-siap…";
+  } else if (view.phase === "playing" && (view.goTimer || 0) > 0){
+    text = "MULAI!";
+    sub = "Terbang! 🐤";
+  }
+  ui.countdownOverlay.hidden = !text;
+  if (!text){ app.lastCountShown = -1; return; }
+  setText(ui.countdownText, text);
+  setText(ui.countdownSub, sub);
+  const n = text === "MULAI!" ? 0 : parseInt(text, 10);
+  if (n !== app.lastCountShown){
+    app.lastCountShown = n;
+    beep(n === 0 ? 1046 : 659, n === 0 ? 0.28 : 0.16, "triangle", 0.09);
+  }
+}
+function updateSkillUi(view){
+  if (!ui || !ui.skillBtn1) return;
+  // tombol skill siapa saja yang tampil di perangkat ini
+  const shown = app.mode === "local" ? [0, 1]
+    : app.mode === "online-guest" ? [1] : [0];
+  for (let i = 0; i < 2; i++){
+    const btn = ui["skillBtn" + (i + 1)];
+    if (!shown.includes(i)){ btn.style.display = "none"; continue; }
+    btn.style.display = "";
+    const b = view.birds[i];
+    const prefix = app.mode === "local" ? ("P" + (i + 1) + " ") : "";
+    const usable = view.phase === "playing" && !view.paused && b.alive &&
+      !!b.item && b.stun <= 0 && b.freeze <= 0;
+    if (b.item){
+      setText(btn, prefix + ITEMS[b.item].emoji + " " + ITEMS[b.item].label + " — Pakai Skill");
+    } else {
+      setText(btn, prefix + "🎁 Belum ada equip");
+    }
+    btn.classList.toggle("has-skill", usable);
+    btn.classList.toggle("empty", !b.item);
+    btn.disabled = !usable;
+    btn.title = b.item
+      ? "Klik/ketuk buat mengaktifkan " + ITEMS[b.item].label
+      : "Ambil equip melayang di arena dulu";
+  }
+}
+function pressReady(idx){
+  if (app.mode === "local"){
+    if (setReady(app.state, idx)){
+      beep(app.state.ready[idx] ? 880 : 520, 0.12, "triangle", 0.07);
+      setStatus(app.state.phase === "countdown"
+        ? "✅ Dua-duanya READY! Hitung mundur 3-2-1…"
+        : app.state.birds[idx].name + (app.state.ready[idx] ? " sudah READY ✅" : " batal ready") +
+          ". Menunggu pemain satunya tekan READY.", "ok");
+    }
+  } else if (app.mode === "online-host" && idx === 0){
+    if (setReady(app.state, 0)){
+      beep(app.state.ready[0] ? 880 : 520, 0.12, "triangle", 0.07);
+      setStatus(app.state.phase === "countdown"
+        ? "✅ Dua-duanya READY! Hitung mundur 3-2-1…"
+        : (app.state.ready[0]
+            ? "Kamu READY ✅ Menunggu " + app.state.birds[1].name + " tekan READY…"
+            : "Kamu batal ready."), "ok");
+      sendSnapshot(true);
+    }
+  } else if (app.mode === "online-guest" && idx === 1){
+    if (app.conn && app.conn.open){
+      const view = currentRenderState(performance.now());
+      const next = !(view.ready && view.ready[1]);
+      app.conn.send({ t: "ready", ready: next });
+      beep(next ? 880 : 520, 0.12, "triangle", 0.07);
+      setStatus(next ? "Kamu READY ✅ Menunggu tuan rumah tekan READY…" : "Kamu batal ready.", "ok");
+    }
+  }
+}
+function pressSkill(idx){
+  // tombol skill besar di dalam game: aktifkan equip, TANPA mengepak
+  if (app.mode === "local") localItem(idx);
+  else localItem(0);   // sendiri/host: burung 0; tamu: localItem mengirim ke host
+}
 function currentRenderState(now){
   if (app.mode !== "online-guest") return app.state;
   const buf = app.snapBuffer;
@@ -962,21 +1197,30 @@ function startLocal(mode){
   leaveOnline(true);
   app.mode = mode;
   app.state = createState(mode, namesFromInputs());
+  if (mode === "solo") startCountdown(app.state);
   setActiveMenu(mode === "solo" ? "btnSolo" : "btnLocal");
   setStatus(mode === "solo"
-    ? "Mode sendiri: Spasi/klik/ketuk buat mengepak, S buat equip. Ambil equip melayang ya!"
-    : "Mode berdua 1 layar: " + app.state.birds[0].name + " pakai W/S, " +
-      app.state.birds[1].name + " pakai ↑/↓. Senggol lawannya sampai jatuh!", "ok");
+    ? "Mode sendiri: hitung mundur 3-2-1, lalu Spasi/klik/ketuk buat mengepak. Dapat equip? Klik tombol Skill besar di bawah arena!"
+    : "Mode berdua 1 layar: dua-duanya tekan tombol ✅ READY dulu, habis itu hitung mundur 3-2-1. " +
+      app.state.birds[0].name + " pakai W/S, " + app.state.birds[1].name +
+      " pakai ↑/↓. Senggol lawannya sampai jatuh!", "ok");
   updateHud(app.state);
 }
 function localFlap(idx){
+  if (app.mode === "local" && app.state.phase === "ready"){
+    if (!app.state.ready[idx]) pressReady(idx);   // W / ↑ / ketuk sisi = READY pemain itu
+    return;
+  }
   if (app.mode === "online-guest"){
     if (app.conn && app.conn.open) app.conn.send({ t: "flap" });
     beep(620, 0.08, "sine", 0.04);
     return;
   }
   if (app.mode === "online-host" && idx !== 0) return;
+  const wasReady = app.state.phase === "ready";
   if (applyFlap(app.state, idx)) beep(idx === 0 ? 620 : 740, 0.08, "sine", 0.045);
+  else if (wasReady && app.state.phase === "countdown")
+    setStatus("Hitung mundur 3-2-1… siap-siap mengepak!", "ok");
 }
 function localItem(idx){
   if (app.mode === "online-guest"){
@@ -990,18 +1234,23 @@ function requestRematch(){
   if (app.mode === "online-guest"){
     if (app.conn && app.conn.open){
       app.conn.send({ t: "rematch" });
-      setStatus("Minta main lagi ke tuan rumah…");
+      setStatus("Minta main lagi… habis ini dua-duanya tekan READY lagi ya.");
     }
     return;
   }
   if (app.state.phase !== "over" && app.mode !== "online-host") return;
-  resetRound(app.state);
-  if (app.mode === "online-host"){
-    app.state.phase = app.conn && app.conn.open ? "countdown" : "ready";
-    app.state.countdown = 3;
+  resetRound(app.state);   // ready dua-duanya balik Belum Ready
+  if (app.mode === "solo"){
+    startCountdown(app.state);
+    setStatus("Ronde baru: hitung mundur 3-2-1…", "ok");
+  } else if (app.mode === "online-host"){
+    setStatus(app.conn && app.conn.open
+      ? "Ronde baru: dua-duanya tekan tombol ✅ READY dulu ya!"
+      : "Menunggu teman masuk room lagi pakai kode " + app.roomCode + ".");
     sendSnapshot(true);
+  } else {
+    setStatus("Ronde baru: dua-duanya tekan tombol ✅ READY dulu ya!", "ok");
   }
-  setStatus("Ronde baru dimulai. Semangat!", "ok");
 }
 
 /* ----- PeerJS: host otoritatif, tamu kirim input ----- */
@@ -1017,7 +1266,7 @@ function cleanupPeer(){
 function leaveOnline(silent){
   const wasOnline = app.mode === "online-host" || app.mode === "online-guest";
   cleanupPeer();
-  app.roomCode = ""; app.isHost = false; app.snapBuffer = [];
+  app.roomCode = ""; app.isHost = false; app.snapBuffer = []; app.guestJoined = false;
   if (ui){
     ui.codeDisplay.style.display = "none";
     ui.btnLeaveRoom.style.display = "none";
@@ -1045,20 +1294,29 @@ function wireHostConn(conn){
       app.state.birds[1].name = cleanName(msg.name, "Teman");
       app.state.birds[0].name = cleanName(ui.myName.value, "Bos");
       conn.send({ t: "welcome", code: app.roomCode, hostName: app.state.birds[0].name });
-      resetRound(app.state);
-      app.state.phase = "countdown"; app.state.countdown = 3;
+      resetRound(app.state);   // masuk lobby: dua-duanya Belum Ready
       setStatus("🎉 " + app.state.birds[1].name + " masuk room " + app.roomCode +
-        "! Kamu kuning (Spasi/W), dia pink. Siap-siap…", "ok");
+        "! Kamu kuning, dia pink. Dua-duanya tekan tombol ✅ READY buat mulai!", "ok");
       beep(880, 0.18, "triangle", 0.08);
       sendSnapshot(true);
+    }
+    else if (msg.t === "ready"){
+      if (setReady(app.state, 1, !!msg.ready)){
+        beep(app.state.ready[1] ? 880 : 520, 0.12, "triangle", 0.06);
+        setStatus(app.state.phase === "countdown"
+          ? "✅ Dua-duanya READY! Hitung mundur 3-2-1…"
+          : app.state.birds[1].name + (app.state.ready[1]
+              ? " sudah READY ✅ Sekarang giliran kamu tekan READY!"
+              : " batal ready."), "ok");
+        sendSnapshot(true);
+      }
     }
     else if (msg.t === "flap"){ if (applyFlap(app.state, 1)) beep(740, 0.07, "sine", 0.03); }
     else if (msg.t === "item"){ if (useItem(app.state, 1)) beep(980, 0.12, "triangle", 0.05); }
     else if (msg.t === "rematch"){
       if (app.state.phase === "over"){
-        resetRound(app.state);
-        app.state.phase = "countdown"; app.state.countdown = 3;
-        setStatus("Ronde baru! Siap-siap…", "ok");
+        resetRound(app.state);   // balik ke lobby READY
+        setStatus("Ronde baru: dua-duanya tekan tombol ✅ READY dulu ya!", "ok");
         sendSnapshot(true);
       }
     }
@@ -1066,9 +1324,9 @@ function wireHostConn(conn){
   conn.on("close", () => {
     if (app.mode !== "online-host") return;
     app.conn = null;
-    app.state.phase = "ready";
+    resetRound(app.state);   // batalkan ready/hitung mundur, balik menunggu
     setStatus("Teman keluar dari room " + app.roomCode +
-      ". Kode room masih aktif, teman bisa masuk lagi pakai kode yang sama.", "err");
+      ". Ready & hitung mundur dibatalkan. Kode room masih aktif, teman bisa masuk lagi pakai kode yang sama.", "err");
   });
   conn.on("error", () => {
     setStatus("Koneksi ke teman bermasalah. Coba minta teman masuk lagi pakai kode " + app.roomCode + ".", "err");
@@ -1148,6 +1406,7 @@ function joinRoom(){
   }
   leaveOnline(true);
   app.mode = "online-guest"; app.isHost = false; app.roomCode = code; app.snapBuffer = [];
+  app.guestJoined = false;
   app.state = createState("online", [cleanName(ui.friendName.value, "Teman"), cleanName(ui.myName.value, "Bos")]);
   setActiveMenu("btnRoom");
   togglePanel(ui.panelRoom, true);
@@ -1173,9 +1432,10 @@ function joinRoom(){
       if (!msg || typeof msg !== "object") return;
       if (msg.t === "welcome"){
         settled = true; clearTimeout(app.joinTimer);
+        app.guestJoined = true;
         ui.btnJoinRoom.disabled = false;
         setStatus("🎉 Berhasil masuk room " + code + " punya " + cleanName(msg.hostName, "temanmu") +
-          "! Kamu burung pink. Spasi/ketuk buat mengepak, S buat equip.", "ok");
+          "! Kamu burung pink. Tekan tombol ✅ READY, tunggu tuan rumah juga ready, lalu hitung mundur 3-2-1!", "ok");
         beep(880, 0.18, "triangle", 0.08);
       } else if (msg.t === "full"){
         settled = true; clearTimeout(app.joinTimer);
@@ -1185,13 +1445,20 @@ function joinRoom(){
         app.snapBuffer.push({ at: performance.now(), snap: msg.snap });
         if (app.snapBuffer.length > 24) app.snapBuffer.shift();
         if (!settled){ settled = true; clearTimeout(app.joinTimer); ui.btnJoinRoom.disabled = false; }
+        app.guestJoined = true;
         if (msg.snap.phase === "over")
-          setStatus(msg.snap.message + " Klik Main Lagi buat ronde berikutnya.", "ok");
+          setStatus(msg.snap.message + " Klik Main Lagi, lalu dua-duanya READY lagi buat ronde berikutnya.", "ok");
+        else if (msg.snap.phase === "countdown")
+          setStatus("✅ Dua-duanya READY! Hitung mundur 3-2-1…", "ok");
       }
     });
     conn.on("close", () => {
       if (app.mode !== "online-guest") return;
-      setStatus("Koneksi ke tuan rumah terputus. Minta kode room baru atau masuk lagi pakai kode " + code + ".", "err");
+      app.guestJoined = false;
+      app.snapBuffer = [];
+      app.state = createState("online",
+        [cleanName(ui.friendName.value, "Teman"), cleanName(ui.myName.value, "Bos")]);
+      setStatus("Koneksi ke tuan rumah terputus, ready & hitung mundur dibatalkan. Minta kode room baru atau masuk lagi pakai kode " + code + ".", "err");
       ui.btnJoinRoom.disabled = false;
     });
     conn.on("error", () => {
@@ -1233,7 +1500,14 @@ function initUi(){
     hudName1: $("hudName1"), hudName2: $("hudName2"),
     hudScore1: $("hudScore1"), hudScore2: $("hudScore2"),
     hudItem1: $("hudItem1"), hudItem2: $("hudItem2"),
-    btnRematch: $("btnRematch"), btnSound: $("btnSound")
+    btnRematch: $("btnRematch"), btnSound: $("btnSound"),
+    readyPanel: $("readyPanel"), readyTitle: $("readyTitle"), readySub: $("readySub"),
+    readyName1: $("readyName1"), readyName2: $("readyName2"),
+    readyStatus1: $("readyStatus1"), readyStatus2: $("readyStatus2"),
+    readyBtn1: $("readyBtn1"), readyBtn2: $("readyBtn2"),
+    countdownOverlay: $("countdownOverlay"), countdownText: $("countdownText"),
+    countdownSub: $("countdownSub"),
+    skillBtn1: $("skillBtn1"), skillBtn2: $("skillBtn2")
   };
   if ("ontouchstart" in window) document.body.classList.add("touch-ui");
 
@@ -1313,9 +1587,16 @@ function initUi(){
     el.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); fn(); });
   };
   press("touchFlap1", () => localFlap(0));
-  press("touchItem1", () => localItem(0));
   press("touchFlap2", () => { if (app.mode === "local") localFlap(1); else localFlap(0); });
-  press("touchItem2", () => { if (app.mode === "local") localItem(1); else localItem(0); });
+  // tombol READY + tombol Skill besar: klik/ketuk, tidak ikut mengepak
+  const pressBtn = (el, fn) => {
+    el.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); fn(); el.blur(); });
+    el.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); });
+  };
+  pressBtn(ui.readyBtn1, () => pressReady(0));
+  pressBtn(ui.readyBtn2, () => pressReady(1));
+  pressBtn(ui.skillBtn1, () => pressSkill(0));
+  pressBtn(ui.skillBtn2, () => pressSkill(1));
 
   ui.canvas.addEventListener("pointerdown", e => {
     const rect = ui.canvas.getBoundingClientRect();
@@ -1348,6 +1629,9 @@ function initUi(){
     const view = currentRenderState(ts);
     render(ui.ctx, view);
     updateHud(view);
+    updateReadyUi(view);
+    updateCountdownUi(view);
+    updateSkillUi(view);
     app.raf = requestAnimationFrame(loop);
   };
   app.raf = requestAnimationFrame(loop);
@@ -1360,6 +1644,7 @@ if (IS_BROWSER){
 
 /* Hook buat pengujian otomatis (tidak mengubah gameplay) */
 const FlappyBosTest = { createState, resetRound, stepGame, applyFlap, useItem,
+  setReady, startCountdown,
   makeSnapshot, interpolateSnapshots, generateRoomCode, normalizeCode, peerIdForCode, ITEMS };
 if (typeof window !== "undefined") window.FlappyBosTest = FlappyBosTest;
 if (typeof module !== "undefined" && module.exports) module.exports = FlappyBosTest;

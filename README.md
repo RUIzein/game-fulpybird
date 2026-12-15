@@ -30,6 +30,29 @@ Di halaman depan ada menu besar:
 `P` = jeda (mode lokal), `R` = main lagi setelah ronde selesai.
 Di HP ada tombol sentuh di bawah arena.
 
+### READY + hitung mundur 3-2-1
+
+Main berdua (1 layar maupun online) tidak langsung mulai: muncul panel
+lobby berisi nama kedua pemain dan statusnya (⏳ Belum Ready / ✅ Ready).
+**Dua-duanya harus tekan tombol ✅ READY** (bisa dibatalkan lagi sebelum
+lawan ready). Begitu dua-duanya ready, muncul **hitung mundur besar
+3-2-1 lalu MULAI!** — selama hitung mundur burung melayang santai, pipa
+belum jalan, dan input mengepak diabaikan. Rematch juga lewat READY lagi.
+Kalau teman putus koneksi saat ready/hitung mundur, game balik ke keadaan
+menunggu dengan pesan jelas. Mode sendiri langsung hitung mundur 3-2-1
+sebelum mulai.
+
+### Tombol Skill (equip)
+
+Begitu dapat equip, **tombol Skill besar di bawah arena menyala dan
+berdenyut**, bertuliskan equip-nya, contoh: **🪢 Tali — Pakai Skill**.
+Klik/ketuk tombol itu buat mengaktifkan equip/skill-nya (tidak ikut
+mengepak, tidak perlu keyboard). Kalau belum punya equip, tombolnya
+abu-abu bertuliskan "🎁 Belum ada equip". Online: tiap perangkat hanya
+menampilkan tombol skill pemainnya sendiri. Berdua 1 layar: ada tombol
+P1 (kiri) dan P2 (kanan). Sendiri: satu tombol. Shortcut keyboard
+(`S`/`E`, `↓` buat P2) tetap jalan.
+
 ### Senggol-senggolan
 
 Dua burung punya badan fisik: kalau bertabrakan mereka saling mental
@@ -57,10 +80,13 @@ dipegang tampil di HUD + di atas burung.
 2. Klik **Salin Kode**, kirim kodenya ke teman (chat apa saja).
 3. Teman membuka halaman game yang sama, klik **Room**, ketik kodenya di
    **Masuk Room Teman**, lalu klik **Masuk Room**.
-4. Begitu teman masuk, hitung mundur 3-2-1 jalan dan ronde dimulai.
-   Host = burung kuning, tamu = burung pink. Nama masing-masing tampil di
-   HUD dan di atas burung.
-5. Ronde selesai? Klik **Main Lagi** buat rematch di room yang sama.
+4. Begitu teman masuk, muncul panel lobby: **dua-duanya tekan tombol
+   ✅ READY** (status masing-masing kelihatan: Belum Ready / Ready).
+   Setelah dua-duanya ready, **hitung mundur 3-2-1** jalan dan ronde
+   dimulai. Host = burung kuning, tamu = burung pink. Nama masing-masing
+   tampil di HUD dan di atas burung.
+5. Ronde selesai? Klik **Main Lagi** buat rematch di room yang sama —
+   lalu dua-duanya tekan **READY** lagi dan hitung mundur 3-2-1 lagi.
    Kode room tetap aktif selama halaman host masih terbuka, jadi teman yang
    terputus bisa masuk lagi pakai kode yang sama.
 6. Link bisa juga dibagikan dengan kode sekalian, contoh:
@@ -75,8 +101,10 @@ sendiri dan tanpa biaya). Kode room diubah jadi ID peer host
 (`flappy-bos-room-<kode>`); kalau kode bentrok dengan room lain, game
 otomatis membuat kode baru. Modelnya **host-authoritative**: host
 mensimulasikan kedua burung, pipa, equip, dan senggolan; tamu hanya
-mengirim input mengepak/equip; host mengirim snapshot keadaan 30x/detik
-dan tamu menggambarnya dengan interpolasi biar mulus.
+mengirim input READY/mengepak/equip; host yang menentukan kapan dua-duanya
+ready dan menjalankan hitung mundur 3 detik, lalu mengirim snapshot
+keadaan 30x/detik dan tamu menggambarnya dengan interpolasi biar mulus,
+jadi angka 3-2-1 di kedua layar sama.
 
 Catatan jujur:
 
