@@ -35,12 +35,22 @@ Di HP ada tombol sentuh di bawah arena.
 Main berdua (1 layar maupun online) tidak langsung mulai: muncul panel
 lobby berisi nama kedua pemain dan statusnya (⏳ Belum Ready / ✅ Ready).
 **Dua-duanya harus tekan tombol ✅ READY** (bisa dibatalkan lagi sebelum
-lawan ready). Begitu dua-duanya ready, muncul **hitung mundur besar
-3-2-1 lalu MULAI!** — selama hitung mundur burung melayang santai, pipa
-belum jalan, dan input mengepak diabaikan. Rematch juga lewat READY lagi.
-Kalau teman putus koneksi saat ready/hitung mundur, game balik ke keadaan
-menunggu dengan pesan jelas. Mode sendiri langsung hitung mundur 3-2-1
-sebelum mulai.
+lawan ready). Yang buat room (host) bisa tekan READY duluan selagi
+menunggu teman masuk. Begitu dua-duanya ready, muncul **hitung mundur
+besar 3-2-1 lalu MULAI!** — selama hitung mundur burung melayang santai,
+pipa belum jalan, dan input mengepak diabaikan. Rematch juga lewat READY
+lagi. Kalau teman putus koneksi saat ready/hitung mundur, game balik ke
+keadaan menunggu dengan pesan jelas. Mode sendiri langsung hitung mundur
+3-2-1 sebelum mulai.
+
+Kalau gagal masuk room (kode salah / room belum dibuat / koneksi putus),
+panelnya menampilkan tombol **🔁 Coba Lagi** (masuk lagi pakai kode yang
+sama), **🏠 Buat Room Sendiri**, dan **↩️ Batal / Keluar Room** — tidak
+akan macet di layar "Menyambung…". Saat masuk room, game juga mencoba
+lagi otomatis beberapa kali (host mungkin belum selesai menyiapkan room)
+sebelum menyatakan room tidak ditemukan. Kode room host baru ditampilkan
+setelah room benar-benar terdaftar di server, jadi tunggu kodenya keluar
+dulu baru kirim ke teman.
 
 ### Tombol Skill (equip)
 
