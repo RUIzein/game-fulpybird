@@ -4,8 +4,8 @@ Game burung ala Flappy Bird buat main bareng teman: bisa **senggol-senggolan**,
 rebut **equip** di tengah arena, dan main **online pakai kode room** dari
 halaman depan game.
 
-Satu file saja: `index.html` (PeerJS dimuat dari CDN). Tidak ada server
-sendiri, tidak ada kredensial, cocok di-deploy ke **GitHub Pages**.
+Satu file saja: `index.html` (MQTT.js dimuat dari CDN). Tidak ada server
+sendiri, tidak ada kredensial/API key, cocok di-deploy ke **GitHub Pages**.
 
 ## Cara main
 
@@ -46,8 +46,8 @@ keadaan menunggu dengan pesan jelas. Mode sendiri langsung hitung mundur
 Kalau gagal masuk room (kode salah / room belum dibuat / koneksi putus),
 panelnya menampilkan tombol **🔁 Coba Lagi** (masuk lagi pakai kode yang
 sama), **🏠 Buat Room Sendiri**, dan **↩️ Batal / Keluar Room** — tidak
-akan macet di layar "Menyambung…". Saat masuk room, game juga mencoba
-lagi otomatis beberapa kali (host mungkin belum selesai menyiapkan room)
+akan macet di layar "Menyambung…". Saat masuk room, game mengirim
+salam (hello) berulang sampai tuan rumah menjawab, maksimal 15 detik,
 sebelum menyatakan room tidak ditemukan. Kode room host baru ditampilkan
 setelah room benar-benar terdaftar di server, jadi tunggu kodenya keluar
 dulu baru kirim ke teman.
@@ -106,22 +106,37 @@ dipegang tampil di HUD + di atas burung.
 ### Cara kerja online-nya
 
 GitHub Pages hanya melayani file statis, jadi koneksi online memakai
-**PeerJS** dengan broker publiknya (WebRTC peer-to-peer, tanpa server
-sendiri dan tanpa biaya). Kode room diubah jadi ID peer host
-(`flappy-bos-room-<kode>`); kalau kode bentrok dengan room lain, game
-otomatis membuat kode baru. Modelnya **host-authoritative**: host
-mensimulasikan kedua burung, pipa, equip, dan senggolan; tamu hanya
-mengirim input READY/mengepak/equip; host yang menentukan kapan dua-duanya
-ready dan menjalankan hitung mundur 3 detik, lalu mengirim snapshot
-keadaan 30x/detik dan tamu menggambarnya dengan interpolasi biar mulus,
-jadi angka 3-2-1 di kedua layar sama.
+**relay MQTT publik** (MQTT over WebSocket, tanpa server sendiri, tanpa
+signup, tanpa API key). Pesan game dikirim sebagai JSON ke topik
+`flappy-bos-game/v1/<KODE>/h2g` (host → tamu) dan
+`flappy-bos-game/v1/<KODE>/g2h` (tamu → host). Host dan tamu sama-sama
+menyambung ke beberapa broker publik sekaligus sebagai fallback
+(EMQX `wss://broker.emqx.io:8084/mqtt`, HiveMQ
+`wss://broker.hivemq.com:8884/mqtt`, Mosquitto
+`wss://test.mosquitto.org:8081/mqtt`) sampai berpasangan, jadi tidak
+tergantung satu broker dan tidak kena masalah NAT/WebRTC. Kode room host
+baru ditampilkan setelah tersambung ke broker. Tamu mengirim `hello`
+berulang sampai menerima `welcome` (batas 15 detik, setelah itu panel
+gagal dengan tombol Coba Lagi / Buat Room Sendiri / Keluar). Modelnya
+**host-authoritative**: host mensimulasikan kedua burung, pipa, equip,
+dan senggolan; tamu hanya mengirim input READY/mengepak/equip; host yang
+menentukan kapan dua-duanya ready dan menjalankan hitung mundur 3 detik,
+lalu mengirim snapshot keadaan 20x/detik dan tamu menggambarnya dengan
+interpolasi biar mulus, jadi angka 3-2-1 di kedua layar sama. Status
+READY juga ikut heartbeat, jadi pesan READY yang hilang di jalan sembuh
+sendiri. Room yang sudah ada 2 pemain menolak tamu berikutnya
+("room penuh"), dan heartbeat yang hilang >6 detik dianggap putus.
 
 Catatan jujur:
 
-- Online butuh internet dan broker publik PeerJS sedang hidup; kalau
-  broker/jaringan memblokir WebRTC (beberapa Wi-Fi kantor/sekolah),
-  koneksi bisa gagal — game menampilkan pesan error berbahasa Indonesia,
-  dan mode sendiri/berdua 1 layar tetap bisa dimainkan.
+- Online butuh internet dan minimal satu broker MQTT publik di atas
+  sedang hidup; kalau jaringan memblokir WebSocket ke broker-broker itu
+  (beberapa Wi-Fi kantor/sekolah), koneksi bisa gagal — game menampilkan
+  pesan error berbahasa Indonesia, dan mode sendiri/berdua 1 layar tetap
+  bisa dimainkan.
+- Broker publik itu dipakai bersama orang lain dan topiknya bisa dibaca
+  siapa saja yang tahu kode room-nya, jadi jangan pakai nama/data pribadi
+  yang sensitif di game ini. Kode room acak 5 karakter.
 - Kualitas online tergantung koneksi kedua pemain; host dengan koneksi
   stabil memberi pengalaman paling mulus.
 
@@ -138,12 +153,12 @@ Catatan jujur:
 5. Bagikan link itu ke teman; buat room, kirim kode room-nya, main bareng.
 
 Jalan juga dibuka langsung dari file (`index.html` di browser) buat mode
-lokal; mode online tetap butuh internet buat broker PeerJS.
+lokal; mode online tetap butuh internet buat broker MQTT publik.
 
 ## Struktur
 
 ```
 game-fulpybird/
-├── index.html   # seluruh game (UI, simulasi, online PeerJS)
+├── index.html   # seluruh game (UI, simulasi, online relay MQTT)
 └── README.md    # dokumen ini
 ```

@@ -334,17 +334,15 @@
   <footer>Flappy Bos ♥ dibuat buat main bareng teman</footer>
 </div>
 
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
 <script>
 "use strict";
 /* ============================================================
    Flappy Bos — dua pemain, senggol-senggolan, equip, online
-   kode room (PeerJS, host yang mensimulasikan game).
+   kode room (relay MQTT publik, host yang mensimulasikan game).
    ============================================================ */
 const W = 960, H = 540, GROUND_H = 64, PLAY_H = H - GROUND_H;
 const GRAVITY = 1550, FLAP_VY = -465, MAX_FALL = 780;
-const PEER_PREFIX = "flappy-bos-room-";
-const JOIN_MAX_ATTEMPTS = 7;   // percobaan masuk room otomatis (host mungkin belum terdaftar)
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
 const ITEMS = {
@@ -368,7 +366,6 @@ function generateRoomCode(){
   for (let i = 0; i < 5; i++) c += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
   return c;
 }
-function peerIdForCode(code){ return PEER_PREFIX + String(code).trim().toLowerCase(); }
 function normalizeCode(s){ return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5); }
 
 /* ---------------- State & simulasi (host / lokal) ---------------- */
@@ -1012,11 +1009,14 @@ let ui = null;
 let app = {
   mode: "solo",            // solo | local | online-host | online-guest
   state: createState("solo", ["Bos", "Teman"]),
-  peer: null, conn: null, roomCode: "", isHost: false,
-  snapBuffer: [], lastSnapAt: 0, joinTimer: 0, joinRetryTimer: 0, hostRetries: 0,
+  mqttClients: [], activeClient: null, guestClient: null,
+  roomCode: "", isHost: false,
+  snapBuffer: [], lastSnapAt: 0, joinTimer: 0, helloTimer: 0, watchdogTimer: 0,
   guestJoined: false, lastCountShown: -1,
-  onlineSeq: 0,                 // penanda sesi online; handler peer lama diabaikan
-  hostOpen: false,              // peer host sudah terdaftar di broker (kode boleh dibagikan)
+  onlineSeq: 0,                 // penanda sesi online; handler sesi lama diabaikan
+  sessionId: "", guestSessionId: "", hostSessionId: "",
+  lastGuestAt: 0, lastHostAt: 0, sessionStartedAt: 0,
+  hostOpen: false,              // host sudah tersambung ke broker (kode boleh dibagikan)
   hostFailed: false, hostError: "",
   joinState: "",                // "" | connecting | joined | failed
   joinError: "", joinAttempts: 0,
@@ -1095,9 +1095,9 @@ function updateReadyUi(view){
       showRetry = true; retryLabel = "🔁 Buat Room Lagi";
     } else if (!app.hostOpen){
       title = "⏳ Menyiapkan Room…";
-      sub = "Tunggu sebentar, room lagi didaftarkan ke server. Kode room belum keluar — " +
+      sub = "Tunggu sebentar, room lagi disambungkan ke server. Kode room belum keluar — " +
         "jangan kirim kode apa pun dulu. Kamu sudah bisa tekan READY duluan kok.";
-    } else if (app.conn && app.conn.open){
+    } else if (app.guestJoined){
       title = "🚪 Lobby Room " + app.roomCode;
       sub = "Temanmu sudah masuk! Dua-duanya tekan tombol READY, habis itu hitung mundur 3-2-1 dan game mulai.";
     } else {
@@ -1122,9 +1122,9 @@ function updateReadyUi(view){
       btnEnabled = [false, true];
     } else {
       title = "⏳ Menyambung ke Room…";
-      sub = "Lagi masuk ke room " + app.roomCode + " (percobaan " +
-        Math.max(1, app.joinAttempts) + " dari " + JOIN_MAX_ATTEMPTS + "). " +
-        "Kalau room belum ketemu, akan dicoba lagi otomatis beberapa kali. " +
+      sub = "Lagi masuk ke room " + app.roomCode +
+        ". Menghubungi server room dan tuan rumahnya — pastikan temanmu " +
+        "sudah buat room dan halamannya masih terbuka. " +
         "Mau berhenti? Klik Batal / Keluar Room di bawah.";
       btnEnabled = [false, false];
       btnLabels = ["⏳ Menunggu host…", "⏳ Menyambung…"];
@@ -1152,7 +1152,7 @@ function updateReadyUi(view){
   for (let i = 0; i < 2; i++){
     setText(ui["readyName" + (i + 1)], (i === 0 ? "🐤 " : "🌸 ") + names[i]);
     const st = ui["readyStatus" + (i + 1)];
-    const waitingGuest = app.mode === "online-host" && i === 1 && !(app.conn && app.conn.open);
+    const waitingGuest = app.mode === "online-host" && i === 1 && !app.guestJoined;
     const guestFailed = app.mode === "online-guest" && app.joinState === "failed" && i === 1;
     setText(st, ready[i] ? "✅ Ready!"
       : guestFailed ? "❌ Tidak tersambung"
@@ -1230,18 +1230,19 @@ function pressReady(idx){
       setStatus(app.state.phase === "countdown"
         ? "✅ Dua-duanya READY! Hitung mundur 3-2-1…"
         : !app.state.ready[0] ? "Kamu batal ready."
-        : (app.conn && app.conn.open)
+        : app.guestJoined
             ? "Kamu READY ✅ Menunggu " + app.state.birds[1].name + " tekan READY…"
             : "Kamu READY ✅ Kirim kode room " + (app.hostOpen ? app.roomCode : "(menunggu kode keluar)") +
               " ke temanmu — begitu dia masuk dan READY, game langsung hitung mundur.", "ok");
       sendSnapshot(true);
     }
   } else if (app.mode === "online-guest" && idx === 1){
-    if (app.conn && app.conn.open && app.guestJoined){
+    if (app.guestJoined){
       const next = !app.myReady;
       app.myReady = next;
       app.pendingReadyAt = Date.now();
-      try { app.conn.send({ t: "ready", ready: next }); } catch (e) {}
+      guestPublish({ t: "ready", ready: next,
+        name: cleanName(ui.myName.value, "Bos") }, 1);
       beep(next ? 880 : 520, 0.12, "triangle", 0.07);
       setStatus(next ? "Kamu READY ✅ Menunggu tuan rumah tekan READY…" : "Kamu batal ready.", "ok");
     }
@@ -1293,7 +1294,7 @@ function localFlap(idx){
       if (!app.myReady) pressReady(1);            // tamu di lobby: mengepak = READY
       return;
     }
-    if (app.conn && app.conn.open) app.conn.send({ t: "flap" });
+    if (app.guestJoined) guestPublish({ t: "flap" }, 0);
     beep(620, 0.08, "sine", 0.04);
     return;
   }
@@ -1305,7 +1306,7 @@ function localFlap(idx){
 }
 function localItem(idx){
   if (app.mode === "online-guest"){
-    if (app.conn && app.conn.open) app.conn.send({ t: "item" });
+    if (app.guestJoined) guestPublish({ t: "item" }, 0);
     return;
   }
   if (app.mode === "online-host" && idx !== 0) return;
@@ -1313,8 +1314,8 @@ function localItem(idx){
 }
 function requestRematch(){
   if (app.mode === "online-guest"){
-    if (app.conn && app.conn.open){
-      app.conn.send({ t: "rematch" });
+    if (app.guestJoined){
+      guestPublish({ t: "rematch" }, 1);
       setStatus("Minta main lagi… habis ini dua-duanya tekan READY lagi ya.");
     }
     return;
@@ -1325,7 +1326,7 @@ function requestRematch(){
     startCountdown(app.state);
     setStatus("Ronde baru: hitung mundur 3-2-1…", "ok");
   } else if (app.mode === "online-host"){
-    setStatus(app.conn && app.conn.open
+    setStatus(app.guestJoined
       ? "Ronde baru: dua-duanya tekan tombol ✅ READY dulu ya!"
       : "Menunggu teman masuk room lagi pakai kode " + app.roomCode + ".");
     sendSnapshot(true);
@@ -1334,25 +1335,100 @@ function requestRematch(){
   }
 }
 
-/* ----- PeerJS: host otoritatif, tamu kirim input ----- */
-function peerAvailable(){
-  return typeof window !== "undefined" && typeof window.Peer === "function";
+/* ----- Online via MQTT relay publik: host otoritatif, tamu kirim input -----
+   GitHub Pages statis, tanpa server sendiri & tanpa API key: pesan game
+   (hello/welcome/READY/input/snapshot) dikirim sebagai JSON lewat broker
+   MQTT publik (WebSocket). Host & tamu sama-sama menyambung ke beberapa
+   broker sekaligus sampai berpasangan, jadi tidak tergantung satu broker
+   dan tidak kena masalah NAT/WebRTC. Setelah berpasangan, snapshot hanya
+   dikirim lewat broker tempat tamu masuk. */
+const MQTT_BROKERS = [
+  "wss://broker.emqx.io:8084/mqtt",
+  "wss://broker.hivemq.com:8884/mqtt",
+  "wss://test.mosquitto.org:8081/mqtt"
+];
+const JOIN_DEADLINE_MS = 15000;  // batas tunggu welcome dari host
+const PEER_TIMEOUT_MS = 6000;    // heartbeat hilang selama ini = putus
+function topicFor(code, dir){
+  return "flappy-bos-game/v1/" + normalizeCode(code) + "/" + dir;
 }
-function cleanupPeer(){
+function makeSessionId(){
+  return Date.now().toString(36) + "-" +
+    Math.random().toString(36).slice(2, 10);
+}
+function mqttLib(){
+  if (typeof window !== "undefined" && window.mqtt &&
+      typeof window.mqtt.connect === "function") return window.mqtt;
+  if (typeof mqtt !== "undefined" && mqtt &&
+      typeof mqtt.connect === "function") return mqtt;
+  return null;
+}
+function mqttAvailable(){ return !!mqttLib(); }
+function onlineClients(){
+  return (app.mqttClients || []).filter(c => c && c.client);
+}
+function anyBrokerConnected(){
+  return onlineClients().some(c => c.connected);
+}
+function publishOn(entry, dir, msg, qos){
+  if (!entry || !entry.client || !entry.connected) return false;
+  const payload = Object.assign({}, msg,
+    { sid: app.sessionId, code: app.roomCode });
+  try {
+    entry.client.publish(topicFor(app.roomCode, dir),
+      JSON.stringify(payload), { qos: qos || 0 });
+    return true;
+  } catch (e) { return false; }
+}
+function hostPublish(msg, qos, toAll){
+  // snapshot/input penting hanya lewat broker tamu; presence/welcome/full
+  // disiarkan ke semua broker yang tersambung.
+  if (!toAll && app.guestClient && app.guestClient.connected)
+    return publishOn(app.guestClient, "h2g", msg, qos);
+  let sent = false;
+  for (const entry of onlineClients())
+    sent = publishOn(entry, "h2g", msg, qos) || sent;
+  return sent;
+}
+function guestPublish(msg, qos){
+  if (app.activeClient && app.activeClient.connected)
+    return publishOn(app.activeClient, "g2h", msg, qos);
+  let sent = false;
+  for (const entry of onlineClients())
+    sent = publishOn(entry, "g2h", msg, qos) || sent;
+  return sent;
+}
+function clearOnlineTimers(){
   clearTimeout(app.joinTimer);
-  clearTimeout(app.joinRetryTimer);
-  try { if (app.conn) app.conn.close(); } catch (e) {}
-  try { if (app.peer) app.peer.destroy(); } catch (e) {}
-  app.conn = null; app.peer = null;
+  clearInterval(app.helloTimer);
+  clearInterval(app.watchdogTimer);
+  app.helloTimer = 0; app.watchdogTimer = 0;
+}
+function cleanupMqtt(){
+  clearOnlineTimers();
+  for (const entry of onlineClients()){
+    try { entry.client.end(true); } catch (e) {}
+  }
+  app.mqttClients = [];
+  app.activeClient = null; app.guestClient = null;
 }
 function leaveOnline(silent){
   const wasOnline = app.mode === "online-host" || app.mode === "online-guest";
-  app.onlineSeq += 1;   // handler peer/conn sesi lama tidak boleh mengganggu sesi baru
-  cleanupPeer();
+  // pamit dulu biar lawan langsung tahu (tidak menunggu heartbeat habis)
+  try {
+    if (app.mode === "online-host" && app.guestJoined)
+      hostPublish({ t: "bye", to: app.guestSessionId }, 1, true);
+    else if (app.mode === "online-guest" && app.guestJoined)
+      guestPublish({ t: "bye" }, 1);
+  } catch (e) {}
+  app.onlineSeq += 1;   // handler sesi lama tidak boleh mengganggu sesi baru
+  cleanupMqtt();
   app.roomCode = ""; app.isHost = false; app.snapBuffer = []; app.guestJoined = false;
   app.hostOpen = false; app.hostFailed = false; app.hostError = "";
   app.joinState = ""; app.joinError = ""; app.joinAttempts = 0;
   app.myReady = false; app.pendingReadyAt = 0;
+  app.sessionId = ""; app.guestSessionId = ""; app.hostSessionId = "";
+  app.lastGuestAt = 0; app.lastHostAt = 0;
   if (ui){
     ui.codeDisplay.style.display = "none";
     ui.btnLeaveRoom.style.display = "none";
@@ -1368,14 +1444,12 @@ function leaveOnline(silent){
 function failJoin(code, message){
   // Masuk room gagal: berhenti di panel kegagalan dengan tombol Coba Lagi /
   // Buat Room Sendiri / Kembali yang bisa diklik — jangan macet di "Menyambung…".
-  clearTimeout(app.joinTimer);
-  clearTimeout(app.joinRetryTimer);
-  try { if (app.conn) app.conn.close(); } catch (e) {}
-  try { if (app.peer) app.peer.destroy(); } catch (e) {}
-  app.conn = null; app.peer = null;
+  app.onlineSeq += 1;
+  cleanupMqtt();
   app.mode = "online-guest"; app.isHost = false; app.roomCode = code;
   app.joinState = "failed"; app.joinError = message;
   app.guestJoined = false; app.myReady = false; app.snapBuffer = [];
+  app.hostSessionId = "";
   app.state = createState("online",
     [cleanName(ui.friendName.value, "Teman"), cleanName(ui.myName.value, "Bos")]);
   if (ui){
@@ -1386,12 +1460,10 @@ function failJoin(code, message){
   setStatus(message, "err");
 }
 function failHost(message){
-  clearTimeout(app.joinTimer);
-  clearTimeout(app.joinRetryTimer);
-  try { if (app.conn) app.conn.close(); } catch (e) {}
-  try { if (app.peer) app.peer.destroy(); } catch (e) {}
-  app.conn = null; app.peer = null;
+  app.onlineSeq += 1;
+  cleanupMqtt();
   app.hostOpen = false; app.hostFailed = true; app.hostError = message;
+  app.guestJoined = false; app.guestSessionId = "";
   if (ui){
     ui.btnCreateRoom.disabled = false;
     ui.codeDisplay.style.display = "none";
@@ -1400,146 +1472,240 @@ function failHost(message){
   setStatus(message, "err");
 }
 function sendSnapshot(force){
-  if (app.mode !== "online-host" || !app.conn || !app.conn.open) return;
-  app.conn.send({ t: "state", snap: makeSnapshot(app.state) });
+  if (app.mode !== "online-host" || !app.guestJoined) return;
+  hostPublish({ t: "state", to: app.guestSessionId,
+    snap: makeSnapshot(app.state) }, 0, false);
 }
-function wireHostConn(conn, seq){
-  app.conn = conn;
-  conn.on("open", () => {
-    setStatus("Teman sedang masuk room " + app.roomCode + "…");
-  });
-  conn.on("data", msg => {
-    if (seq !== app.onlineSeq || app.conn !== conn) return;   // koneksi lama, abaikan
-    if (!msg || typeof msg !== "object") return;
-    if (msg.t === "hello"){
-      const hostWasReady = app.state.ready[0];   // pre-ready host jangan terhapus
-      app.state.birds[1].name = cleanName(msg.name, "Teman");
-      app.state.birds[0].name = cleanName(ui.myName.value, "Bos");
-      conn.send({ t: "welcome", code: app.roomCode, hostName: app.state.birds[0].name });
-      resetRound(app.state);   // masuk lobby
-      app.state.ready[0] = hostWasReady;
-      setStatus("🎉 " + app.state.birds[1].name + " masuk room " + app.roomCode +
-        "! Kamu kuning, dia pink. " + (hostWasReady
-          ? "Kamu sudah READY ✅ tinggal tunggu dia tekan READY!"
-          : "Dua-duanya tekan tombol ✅ READY buat mulai!"), "ok");
-      beep(880, 0.18, "triangle", 0.08);
+function guestLeft(reason){
+  if (app.mode !== "online-host" || !app.guestJoined) return;
+  const hostWasReady = app.state.ready[0];
+  app.guestJoined = false; app.guestSessionId = ""; app.guestClient = null;
+  app.lastGuestAt = 0;
+  resetRound(app.state);   // batalkan hitung mundur, balik menunggu (pre-ready host tetap)
+  app.state.ready[0] = hostWasReady;
+  setStatus(reason || ("Teman keluar dari room " + app.roomCode +
+    ". Ready & hitung mundur dibatalkan. Kode room masih aktif, teman bisa masuk lagi pakai kode yang sama."), "err");
+}
+function acceptGuest(msg, entry){
+  const hostWasReady = app.state.ready[0];   // pre-ready host jangan terhapus
+  app.guestJoined = true;
+  app.guestSessionId = msg.sid;
+  app.guestClient = entry;
+  app.lastGuestAt = Date.now();
+  app.state.birds[1].name = cleanName(msg.name, "Teman");
+  app.state.birds[0].name = cleanName(ui.myName.value, "Bos");
+  hostPublish({ t: "welcome", to: msg.sid, code: app.roomCode,
+    hostName: app.state.birds[0].name }, 1, true);
+  resetRound(app.state);   // masuk lobby
+  app.state.ready[0] = hostWasReady;
+  if (typeof msg.ready === "boolean" && msg.ready)
+    setReady(app.state, 1, true);
+  setStatus("🎉 " + app.state.birds[1].name + " masuk room " + app.roomCode +
+    "! Kamu kuning, dia pink. " + (hostWasReady
+      ? "Kamu sudah READY ✅ tinggal tunggu dia tekan READY!"
+      : "Dua-duanya tekan tombol ✅ READY buat mulai!"), "ok");
+  beep(880, 0.18, "triangle", 0.08);
+  sendSnapshot(true);
+}
+function applyGuestReady(ready){
+  if (setReady(app.state, 1, !!ready)){
+    beep(app.state.ready[1] ? 880 : 520, 0.12, "triangle", 0.06);
+    setStatus(app.state.phase === "countdown"
+      ? "✅ Dua-duanya READY! Hitung mundur 3-2-1…"
+      : app.state.birds[1].name + (app.state.ready[1]
+          ? " sudah READY ✅ Sekarang giliran kamu tekan READY!"
+          : " batal ready."), "ok");
+    sendSnapshot(true);
+  }
+}
+function handleHostMessage(msg, entry){
+  if (!msg || typeof msg !== "object" || !msg.sid) return;
+  if (msg.sid === app.sessionId) return;              // pesan sendiri
+  if (msg.code && normalizeCode(msg.code) !== app.roomCode) return;
+  const isGuest = app.guestJoined && msg.sid === app.guestSessionId;
+  if (msg.t === "hello" || msg.t === "ping"){
+    if (isGuest){
+      app.lastGuestAt = Date.now();
+      if (entry) app.guestClient = entry;             // tamu pindah broker
+      if (msg.t === "hello")                          // welcome mungkin hilang
+        hostPublish({ t: "welcome", to: msg.sid, code: app.roomCode,
+          hostName: app.state.birds[0].name }, 1, true);
+      // status READY ikut heartbeat: pesan ready yang hilang sembuh sendiri
+      if (app.state.phase === "ready" && typeof msg.ready === "boolean")
+        applyGuestReady(msg.ready);
+    } else if (!app.guestJoined){
+      acceptGuest(msg, entry);
+    } else {
+      hostPublish({ t: "full", to: msg.sid }, 1, true);
+    }
+    return;
+  }
+  if (!isGuest) return;                               // sesi asing/stale
+  app.lastGuestAt = Date.now();
+  if (entry) app.guestClient = entry;
+  if (msg.t === "ready") applyGuestReady(msg.ready);
+  else if (msg.t === "flap"){ if (applyFlap(app.state, 1)) beep(740, 0.07, "sine", 0.03); }
+  else if (msg.t === "item"){ if (useItem(app.state, 1)) beep(980, 0.12, "triangle", 0.05); }
+  else if (msg.t === "rematch"){
+    if (app.state.phase === "over"){
+      resetRound(app.state);   // balik ke lobby READY
+      setStatus("Ronde baru: dua-duanya tekan tombol ✅ READY dulu ya!", "ok");
       sendSnapshot(true);
     }
-    else if (msg.t === "ready"){
-      if (setReady(app.state, 1, !!msg.ready)){
-        beep(app.state.ready[1] ? 880 : 520, 0.12, "triangle", 0.06);
-        setStatus(app.state.phase === "countdown"
-          ? "✅ Dua-duanya READY! Hitung mundur 3-2-1…"
-          : app.state.birds[1].name + (app.state.ready[1]
-              ? " sudah READY ✅ Sekarang giliran kamu tekan READY!"
-              : " batal ready."), "ok");
-        sendSnapshot(true);
-      }
+  }
+  else if (msg.t === "bye") guestLeft();
+}
+function handleGuestMessage(msg, entry){
+  if (!msg || typeof msg !== "object" || !msg.sid) return;
+  if (msg.sid === app.sessionId) return;
+  if (msg.code && normalizeCode(msg.code) !== app.roomCode) return;
+  if (msg.to && msg.to !== app.sessionId) return;     // buat tamu lain
+  if (app.guestJoined && app.hostSessionId && msg.sid !== app.hostSessionId)
+    return;                                           // host sesi lama
+  if (msg.t === "presence"){
+    if (app.guestJoined && msg.sid === app.hostSessionId)
+      app.lastHostAt = Date.now();
+    else if (!app.guestJoined)
+      setStatus("Room " + app.roomCode + " ketemu, lagi menyambung ke tuan rumah…");
+    return;
+  }
+  if (msg.t === "welcome"){
+    if (app.guestJoined) { app.lastHostAt = Date.now(); return; }
+    app.guestJoined = true; app.joinState = "joined"; app.myReady = false;
+    app.hostSessionId = msg.sid; app.lastHostAt = Date.now();
+    app.activeClient = entry;
+    // sudah berpasangan di broker ini: putuskan broker lain
+    for (const other of onlineClients()){
+      if (other !== entry){ try { other.client.end(true); } catch (e) {} }
     }
-    else if (msg.t === "flap"){ if (applyFlap(app.state, 1)) beep(740, 0.07, "sine", 0.03); }
-    else if (msg.t === "item"){ if (useItem(app.state, 1)) beep(980, 0.12, "triangle", 0.05); }
-    else if (msg.t === "rematch"){
-      if (app.state.phase === "over"){
-        resetRound(app.state);   // balik ke lobby READY
-        setStatus("Ronde baru: dua-duanya tekan tombol ✅ READY dulu ya!", "ok");
-        sendSnapshot(true);
-      }
-    }
-  });
-  conn.on("close", () => {
-    if (app.mode !== "online-host" || seq !== app.onlineSeq || app.conn !== conn) return;
-    const hostWasReady = app.state.ready[0];
-    app.conn = null;
-    resetRound(app.state);   // batalkan hitung mundur, balik menunggu (pre-ready host tetap)
-    app.state.ready[0] = hostWasReady;
-    setStatus("Teman keluar dari room " + app.roomCode +
-      ". Ready & hitung mundur dibatalkan. Kode room masih aktif, teman bisa masuk lagi pakai kode yang sama.", "err");
-  });
-  conn.on("error", () => {
-    if (seq !== app.onlineSeq || app.conn !== conn) return;
-    setStatus("Koneksi ke teman bermasalah. Coba minta teman masuk lagi pakai kode " + app.roomCode + ".", "err");
+    app.mqttClients = entry ? [entry] : app.mqttClients;
+    clearTimeout(app.joinTimer);
+    if (ui) ui.btnJoinRoom.disabled = false;
+    setStatus("🎉 Berhasil masuk room " + app.roomCode + " punya " +
+      cleanName(msg.hostName, "temanmu") +
+      "! Kamu burung pink. Tekan tombol ✅ READY, tunggu tuan rumah juga ready, lalu hitung mundur 3-2-1!", "ok");
+    beep(880, 0.18, "triangle", 0.08);
+    guestPublish({ t: "ping", name: cleanName(ui.myName.value, "Bos"),
+      ready: app.myReady }, 1);
+    return;
+  }
+  if (msg.t === "full"){
+    if (!app.guestJoined)
+      failJoin(app.roomCode, "Room " + app.roomCode +
+        " sudah penuh (sudah ada 2 pemain). " +
+        "Minta teman buat room baru, atau klik Buat Room Sendiri.");
+    return;
+  }
+  if (!app.guestJoined) return;
+  app.lastHostAt = Date.now();
+  if (msg.t === "bye"){
+    failJoin(app.roomCode, "Tuan rumah keluar dari room " + app.roomCode +
+      ", ready & hitung mundur dibatalkan. Klik Coba Lagi buat masuk lagi, " +
+      "atau buat room sendiri.");
+  } else if (msg.t === "state" && msg.snap){
+    app.snapBuffer.push({ at: performance.now(), snap: msg.snap });
+    if (app.snapBuffer.length > 24) app.snapBuffer.shift();
+    // sinkronkan status READY tamu dari host (kecuali baru saja diklik)
+    if (msg.snap.ready && Date.now() - app.pendingReadyAt > 1500)
+      app.myReady = !!msg.snap.ready[1];
+    if (msg.snap.phase === "over")
+      setStatus(msg.snap.message + " Klik Main Lagi, lalu dua-duanya READY lagi buat ronde berikutnya.", "ok");
+    else if (msg.snap.phase === "countdown")
+      setStatus("✅ Dua-duanya READY! Hitung mundur 3-2-1…", "ok");
+  }
+}
+function connectBrokers(seq, role, code, onMessage, onSubscribed){
+  // Sambung ke semua broker sekaligus (fallback alami): yang pertama
+  // berhasil dipakai, sisanya jadi cadangan sampai berpasangan.
+  const lib = mqttLib();
+  const subscribeTopic = topicFor(code, role === "host" ? "g2h" : "h2g");
+  app.mqttClients = MQTT_BROKERS.map(url => {
+    const entry = { url, client: null, connected: false, subscribed: false };
+    let client;
+    try {
+      client = lib.connect(url, {
+        clientId: "flappy-bos-" + role + "-" + makeSessionId(),
+        clean: true, connectTimeout: 6000, reconnectPeriod: 2000,
+        keepalive: 30
+      });
+    } catch (e) { return entry; }
+    entry.client = client;
+    client.on("connect", () => {
+      if (seq !== app.onlineSeq) return;
+      entry.connected = true;
+      client.subscribe(subscribeTopic, { qos: 1 }, err => {
+        if (seq !== app.onlineSeq) return;
+        if (!err){
+          entry.subscribed = true;
+          if (onSubscribed) onSubscribed(entry);
+        }
+      });
+    });
+    client.on("message", (topic, payload) => {
+      if (seq !== app.onlineSeq) return;
+      let msg = null;
+      try { msg = JSON.parse(payload.toString()); } catch (e) { return; }
+      onMessage(msg, entry);
+    });
+    const markDown = () => { entry.connected = false; entry.subscribed = false; };
+    client.on("close", markDown);
+    client.on("offline", markDown);
+    client.on("error", () => { /* reconnect otomatis; watchdog yang menilai */ });
+    return entry;
   });
 }
 function createRoom(){
-  if (!peerAvailable()){
+  if (!mqttAvailable()){
     setStatus("Mode online tidak bisa dimuat (koneksi ke server room gagal). Mode sendiri & berdua 1 layar tetap bisa dimainkan.", "err");
     return;
   }
   leaveOnline(true);
   const seq = ++app.onlineSeq;
-  app.mode = "online-host"; app.isHost = true; app.hostRetries = 0;
+  const code = generateRoomCode();
+  app.mode = "online-host"; app.isHost = true; app.roomCode = code;
+  app.sessionId = makeSessionId();
+  app.guestJoined = false; app.guestSessionId = ""; app.guestClient = null;
   app.hostOpen = false; app.hostFailed = false; app.hostError = "";
   app.state = createState("online", namesFromInputs());
   setActiveMenu("btnRoom");
   togglePanel(ui.panelRoom, true);
   ui.btnLeaveRoom.style.display = "";
-  ui.codeDisplay.style.display = "none";   // kode baru tampil setelah terdaftar
+  ui.codeDisplay.style.display = "none";   // kode baru tampil setelah tersambung
   ui.roomCodeText.textContent = "-----";
-  tryCreateHostPeer(seq);
-}
-function tryCreateHostPeer(seq){
-  if (seq !== app.onlineSeq) return;
-  const code = generateRoomCode();
-  app.roomCode = code;
-  app.hostOpen = false;
-  setStatus("Menyiapkan room… tunggu kode room keluar dulu ya, baru kirim ke teman.");
   ui.btnCreateRoom.disabled = true;
-  const peer = new window.Peer(peerIdForCode(code), { debug: 0 });
-  app.peer = peer;
-  peer.on("open", () => {
-    if (seq !== app.onlineSeq || app.peer !== peer) return;
-    // kode HANYA ditampilkan/dibagikan setelah peer terdaftar di broker,
+  setStatus("Menyiapkan room… tunggu kode room keluar dulu ya, baru kirim ke teman.");
+  connectBrokers(seq, "host", code, handleHostMessage, () => {
+    if (seq !== app.onlineSeq || app.hostOpen) return;
+    // kode HANYA ditampilkan setelah tersambung+subscribe ke broker,
     // supaya teman tidak masuk sebelum room benar-benar ada.
     app.hostOpen = true;
     ui.roomCodeText.textContent = code;
     ui.codeDisplay.style.display = "block";
     ui.btnCreateRoom.disabled = false;
-    if (app.conn && app.conn.open){
-      setStatus("Koneksi room tersambung lagi. Kode room kamu " + code + ".", "ok");
-    } else {
-      setStatus("✅ Room jadi! Kode room kamu " + code +
-        ". Kirim kode ini ke teman, lalu tunggu dia masuk. Kamu bisa tekan READY duluan. Kamu burung kuning.", "ok");
-      beep(784, 0.15, "triangle", 0.07);
-    }
+    setStatus("✅ Room jadi! Kode room kamu " + code +
+      ". Kirim kode ini ke teman, lalu tunggu dia masuk. Kamu bisa tekan READY duluan. Kamu burung kuning.", "ok");
+    beep(784, 0.15, "triangle", 0.07);
   });
-  peer.on("connection", conn => {
-    if (seq !== app.onlineSeq || app.peer !== peer) return;
-    if (app.conn && app.conn.open){
-      conn.on("open", () => {
-        try { conn.send({ t: "full" }); } catch (e) {}
-        setTimeout(() => { try { conn.close(); } catch (e) {} }, 300);
-      });
-      return;
-    }
-    wireHostConn(conn, seq);
-  });
-  peer.on("error", err => {
-    if (seq !== app.onlineSeq || app.peer !== peer) return;   // error peer lama, abaikan
-    const type = err && err.type;
-    if (type === "unavailable-id" && !app.hostOpen && app.hostRetries < 6){
-      // kode bentrok dengan room orang lain: ganti kode otomatis
-      app.hostRetries += 1;
-      try { peer.destroy(); } catch (e) {}
-      if (app.peer === peer) app.peer = null;
-      setStatus("Kode room bentrok, membuat kode baru…");
-      setTimeout(() => tryCreateHostPeer(seq), 250);
-      return;
-    }
-    if (app.hostOpen && type !== "network" && type !== "server-error" &&
-        type !== "socket-error" && type !== "socket-closed") return;
-    if (type === "browser-incompatible")
-      failHost("Browser ini tidak mendukung main online. Coba Chrome/Edge/Safari terbaru, atau main mode lokal.");
-    else if (type === "network" || type === "server-error" || type === "socket-error" || type === "socket-closed")
+  // presence berkala: tamu tahu room ada; sekaligus heartbeat ke tamu
+  app.helloTimer = setInterval(() => {
+    if (seq !== app.onlineSeq) return;
+    if (app.hostOpen)
+      hostPublish({ t: "presence", to: app.guestSessionId || undefined,
+        hostName: app.state.birds[0].name }, 0, !app.guestJoined);
+  }, 1000);
+  app.watchdogTimer = setInterval(() => {
+    if (seq !== app.onlineSeq) return;
+    if (!app.hostOpen && !anyBrokerConnected() &&
+        Date.now() - app.sessionStartedAt > 12000){
       failHost("Gagal terhubung ke server room. Cek internetmu lalu coba buat room lagi. Mode lokal tetap bisa main.");
-    else
-      failHost("Room gagal dibuat (" + (type || "error") + "). Coba buat room lagi ya.");
-  });
-  peer.on("disconnected", () => {
-    if (seq !== app.onlineSeq || app.peer !== peer) return;
-    app.hostOpen = false;
-    setStatus("Koneksi room terputus. Mencoba menyambung lagi… kode room jangan dibagikan dulu sampai tersambung.", "err");
-    try { peer.reconnect(); } catch (e) {}
-  });
+      return;
+    }
+    if (app.guestJoined && app.lastGuestAt &&
+        Date.now() - app.lastGuestAt > PEER_TIMEOUT_MS)
+      guestLeft("Koneksi teman terputus dari room " + app.roomCode +
+        ". Ready & hitung mundur dibatalkan. Kode room masih aktif, teman bisa masuk lagi pakai kode yang sama.");
+  }, 1000);
+  app.sessionStartedAt = Date.now();
 }
 function joinRoom(){
   const code = normalizeCode(ui.joinCode.value);
@@ -1548,168 +1714,58 @@ function joinRoom(){
     ui.joinCode.focus();
     return;
   }
-  if (!peerAvailable()){
+  if (!mqttAvailable()){
     setStatus("Mode online tidak bisa dimuat (koneksi ke server room gagal). Mode sendiri & berdua 1 layar tetap bisa dimainkan.", "err");
     return;
   }
   leaveOnline(true);
   const seq = ++app.onlineSeq;
-  app.mode = "online-guest"; app.isHost = false; app.roomCode = code; app.snapBuffer = [];
-  app.guestJoined = false; app.myReady = false;
-  app.joinState = "connecting"; app.joinError = ""; app.joinAttempts = 0;
-  app.state = createState("online", [cleanName(ui.friendName.value, "Teman"), cleanName(ui.myName.value, "Bos")]);
+  app.mode = "online-guest"; app.isHost = false; app.roomCode = code;
+  app.sessionId = makeSessionId(); app.snapBuffer = [];
+  app.guestJoined = false; app.myReady = false; app.hostSessionId = "";
+  app.activeClient = null; app.lastHostAt = 0;
+  app.joinState = "connecting"; app.joinError = ""; app.joinAttempts = 1;
+  app.sessionStartedAt = Date.now();
+  app.state = createState("online",
+    [cleanName(ui.friendName.value, "Teman"), cleanName(ui.myName.value, "Bos")]);
   setActiveMenu("btnRoom");
   togglePanel(ui.panelRoom, true);
   ui.btnLeaveRoom.style.display = "";
   ui.btnJoinRoom.disabled = true;
   setStatus("Masuk ke room " + code + "…");
-  const peer = new window.Peer(undefined, { debug: 0 });
-  app.peer = peer;
-  let settled = false;        // sudah welcome/full/gagal final
-  let attemptDone = true;     // percobaan berjalan sudah selesai/gagal
-
-  function scheduleRetry(reason){
-    if (settled || seq !== app.onlineSeq) return;
-    clearTimeout(app.joinTimer);
-    if (app.joinAttempts >= JOIN_MAX_ATTEMPTS){
-      settled = true;
-      failJoin(code, "Room " + code + " tidak ditemukan setelah " + JOIN_MAX_ATTEMPTS +
-        " kali mencoba. Cek lagi kodenya sama persis, pastikan temanmu sudah klik " +
-        "Buat Room, kode room-nya sudah keluar, dan halamannya masih terbuka. " +
-        "Klik Coba Lagi buat mencoba masuk lagi.");
-      return;
-    }
-    setStatus("Room " + code + " belum ketemu (" + reason + ", percobaan " +
-      app.joinAttempts + " dari " + JOIN_MAX_ATTEMPTS + "). Mencoba lagi otomatis… " +
-      "pastikan temanmu sudah buat room dan halamannya masih terbuka.", "err");
-    app.joinRetryTimer = setTimeout(() => {
-      if (!settled && seq === app.onlineSeq) attemptConnect();
-    }, 2000);
-  }
-
-  function attemptConnect(){
-    if (settled || seq !== app.onlineSeq || app.peer !== peer) return;
-    app.joinAttempts += 1;
-    attemptDone = false;
-    setStatus("Masuk ke room " + code + "… percobaan " + app.joinAttempts +
-      " dari " + JOIN_MAX_ATTEMPTS + ".");
-    let conn;
-    try {
-      conn = peer.connect(peerIdForCode(code), { reliable: true, serialization: "json" });
-    } catch (e) {
-      attemptDone = true;
-      scheduleRetry("koneksi gagal dibuat");
-      return;
-    }
-    app.conn = conn;
-    // kalau percobaan ini menggantung (tidak open, tidak error), coba lagi
-    clearTimeout(app.joinTimer);
-    app.joinTimer = setTimeout(() => {
-      if (settled || attemptDone || seq !== app.onlineSeq) return;
-      attemptDone = true;
-      try { conn.close(); } catch (e) {}
-      scheduleRetry("tuan rumah tidak merespons");
-    }, 4500);
-    conn.on("open", () => {
-      if (seq !== app.onlineSeq || app.conn !== conn) return;
-      try { conn.send({ t: "hello", name: cleanName(ui.myName.value, "Bos") }); } catch (e) {}
-    });
-    conn.on("data", msg => {
-      if (seq !== app.onlineSeq || app.conn !== conn) return;
-      if (!msg || typeof msg !== "object") return;
-      if (msg.t === "welcome"){
-        settled = true; attemptDone = true;
-        clearTimeout(app.joinTimer); clearTimeout(app.joinRetryTimer);
-        app.guestJoined = true; app.joinState = "joined"; app.myReady = false;
-        ui.btnJoinRoom.disabled = false;
-        setStatus("🎉 Berhasil masuk room " + code + " punya " + cleanName(msg.hostName, "temanmu") +
-          "! Kamu burung pink. Tekan tombol ✅ READY, tunggu tuan rumah juga ready, lalu hitung mundur 3-2-1!", "ok");
-        beep(880, 0.18, "triangle", 0.08);
-      } else if (msg.t === "full"){
-        settled = true; attemptDone = true;
-        failJoin(code, "Room " + code + " sudah penuh (sudah ada 2 pemain). " +
-          "Minta teman buat room baru, atau klik Buat Room Sendiri.");
-      } else if (msg.t === "state" && msg.snap){
-        app.snapBuffer.push({ at: performance.now(), snap: msg.snap });
-        if (app.snapBuffer.length > 24) app.snapBuffer.shift();
-        if (!settled){
-          settled = true; attemptDone = true;
-          clearTimeout(app.joinTimer); clearTimeout(app.joinRetryTimer);
-          ui.btnJoinRoom.disabled = false;
-        }
-        app.guestJoined = true; app.joinState = "joined";
-        // sinkronkan status READY tamu dari host (kecuali baru saja diklik)
-        if (msg.snap.ready && Date.now() - app.pendingReadyAt > 1500)
-          app.myReady = !!msg.snap.ready[1];
-        if (msg.snap.phase === "over")
-          setStatus(msg.snap.message + " Klik Main Lagi, lalu dua-duanya READY lagi buat ronde berikutnya.", "ok");
-        else if (msg.snap.phase === "countdown")
-          setStatus("✅ Dua-duanya READY! Hitung mundur 3-2-1…", "ok");
-      }
-    });
-    conn.on("close", () => {
-      if (seq !== app.onlineSeq || app.conn !== conn) return;
-      if (!settled){
-        if (attemptDone) return;
-        attemptDone = true;
-        scheduleRetry("koneksi ditutup");
-        return;
-      }
-      settled = true;
-      failJoin(code, "Koneksi ke tuan rumah terputus, ready & hitung mundur dibatalkan. " +
-        "Klik Coba Lagi buat masuk lagi pakai kode " + code +
-        ", atau minta kode room baru ke temanmu.");
-    });
-    conn.on("error", () => {
-      if (seq !== app.onlineSeq || app.conn !== conn) return;
-      if (!settled){
-        if (attemptDone) return;
-        attemptDone = true;
-        scheduleRetry("koneksi bermasalah");
-      } else {
-        setStatus("Koneksi ke room bermasalah. Kalau macet, klik Batal / Keluar Room lalu masuk lagi.", "err");
-      }
-    });
-  }
-
-  peer.on("open", () => {
-    if (seq !== app.onlineSeq || app.peer !== peer) return;
-    if (!settled && app.joinAttempts === 0) attemptConnect();
-  });
-  peer.on("error", err => {
-    if (seq !== app.onlineSeq || app.peer !== peer) return;   // error peer lama, abaikan
-    const type = err && err.type;
-    if (type === "peer-unavailable"){
-      // room belum terdaftar / host belum selesai menyiapkan room:
-      // coba lagi otomatis beberapa kali sebelum menyerah.
-      if (settled || attemptDone) return;
-      attemptDone = true;
-      try { if (app.conn) app.conn.close(); } catch (e) {}
-      scheduleRetry("room belum ditemukan");
-    } else if (!settled) {
-      settled = true; attemptDone = true;
-      if (type === "browser-incompatible")
-        failJoin(code, "Browser ini tidak mendukung main online. Coba Chrome/Edge/Safari terbaru.");
-      else if (type === "network" || type === "server-error" || type === "socket-error" || type === "socket-closed")
-        failJoin(code, "Gagal terhubung ke server room. Cek internetmu, lalu klik Coba Lagi.");
-      else
-        failJoin(code, "Gagal masuk room (" + (type || "error") + "). Klik Coba Lagi ya.");
-    }
-  });
-  peer.on("disconnected", () => {
-    if (seq !== app.onlineSeq || app.peer !== peer) return;
-    if (!settled)
-      setStatus("Koneksi ke server room terputus. Mencoba menyambung lagi…", "err");
-    try { peer.reconnect(); } catch (e) {}
-  });
-  // kalau broker tidak pernah membuka peer kita, jangan macet di "Menyambung…"
+  connectBrokers(seq, "guest", code, handleGuestMessage, null);
+  // hello diulang sampai welcome datang (pesan bisa hilang di jalan)
+  const sendHello = () => {
+    if (seq !== app.onlineSeq || app.guestJoined) return;
+    guestPublish({ t: "hello", name: cleanName(ui.myName.value, "Bos"),
+      ready: app.myReady }, 1);
+  };
+  app.helloTimer = setInterval(() => {
+    if (seq !== app.onlineSeq) return;
+    if (!app.guestJoined) sendHello();
+    else guestPublish({ t: "ping", name: cleanName(ui.myName.value, "Bos"),
+      ready: app.myReady }, 0);
+  }, 800);
+  setTimeout(sendHello, 300);
   app.joinTimer = setTimeout(() => {
-    if (!settled && app.joinAttempts === 0 && seq === app.onlineSeq){
-      settled = true;
-      failJoin(code, "Gagal terhubung ke server room (tidak merespons). " +
-        "Cek internetmu, lalu klik Coba Lagi.");
-    }
-  }, 14000);
+    if (seq !== app.onlineSeq || app.guestJoined) return;
+    if (anyBrokerConnected())
+      failJoin(code, "Room " + code + " tidak ditemukan. Cek lagi kodenya " +
+        "sama persis, pastikan temanmu sudah klik Buat Room, kode room-nya " +
+        "sudah keluar, dan halamannya masih terbuka. " +
+        "Klik Coba Lagi buat mencoba masuk lagi.");
+    else
+      failJoin(code, "Gagal terhubung ke server room. Cek internetmu, " +
+        "lalu klik Coba Lagi.");
+  }, JOIN_DEADLINE_MS);
+  app.watchdogTimer = setInterval(() => {
+    if (seq !== app.onlineSeq) return;
+    if (app.guestJoined && app.lastHostAt &&
+        Date.now() - app.lastHostAt > PEER_TIMEOUT_MS)
+      failJoin(code, "Koneksi ke tuan rumah terputus, ready & hitung " +
+        "mundur dibatalkan. Klik Coba Lagi buat masuk lagi pakai kode " +
+        code + ", atau minta kode room baru ke temanmu.");
+  }, 1000);
 }
 
 function initUi(){
@@ -1874,7 +1930,7 @@ function initUi(){
     if (app.mode !== "online-guest") stepGame(app.state, dt);
     if (app.mode === "online-host"){
       app.snapTimer -= dt;
-      if (app.snapTimer <= 0){ app.snapTimer = 1 / 30; sendSnapshot(); }
+      if (app.snapTimer <= 0){ app.snapTimer = 1 / 20; sendSnapshot(); }
     }
     const view = currentRenderState(ts);
     render(ui.ctx, view);
@@ -1895,7 +1951,11 @@ if (IS_BROWSER){
 /* Hook buat pengujian otomatis (tidak mengubah gameplay) */
 const FlappyBosTest = { createState, resetRound, stepGame, applyFlap, useItem,
   setReady, startCountdown,
-  makeSnapshot, interpolateSnapshots, generateRoomCode, normalizeCode, peerIdForCode, ITEMS };
+  makeSnapshot, interpolateSnapshots, generateRoomCode, normalizeCode,
+  topicFor, makeSessionId, MQTT_BROKERS, JOIN_DEADLINE_MS,
+  createRoom, joinRoom, leaveOnline, pressReady, sendSnapshot,
+  handleHostMessage, handleGuestMessage, hostPublish, guestPublish, ITEMS,
+  _app: () => app, _setUi: u => { ui = u; }, _getUi: () => ui };
 if (typeof window !== "undefined") window.FlappyBosTest = FlappyBosTest;
 if (typeof module !== "undefined" && module.exports) module.exports = FlappyBosTest;
 </script>
